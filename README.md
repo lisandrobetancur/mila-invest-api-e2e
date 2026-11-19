@@ -34,7 +34,7 @@ npm test
 | `npm test` | toda la suite: el proyecto paralelo y después el serial |
 | `npm run test:smoke` | solo `@smoke` |
 | `npm run test:serial` | solo los `*.serial.spec.ts` (reloj, precios, reset) |
-| `npm run report` | sirve el reporte de Serenity/JS y lo abre |
+| `npm run report` | abre el reporte de Serenity/JS (el `index.html` local, sin servidor) |
 | `npm run contract:sync` | regenera el contrato desde `../mila-invest-api/docs/openapi.json` |
 | `npm run contract:check` | falla si el contrato generado quedó viejo (corre en CI) |
 | `npm run lint` · `npm run typecheck` | estático |
