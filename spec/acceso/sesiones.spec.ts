@@ -7,7 +7,7 @@ import { CerrarSesion, CrearUsuarioDePrueba, LaApiRechaza, RenovarLaSesion } fro
 
 describe(Caracteristica('Renovar y cerrar la sesión'), () => {
     it(Escenario('el refresh rota el par y el token usado ya no sirve', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una sesión abierta', CrearUsuarioDePrueba.sinSaldo()),
             Cuando('renueva su sesión', RenovarLaSesion()),
             Entonces(
@@ -28,7 +28,7 @@ describe(Caracteristica('Renovar y cerrar la sesión'), () => {
     });
 
     it(Escenario('cerrar sesión invalida el refresh token', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una sesión abierta', CrearUsuarioDePrueba.sinSaldo()),
             Cuando('cierra su sesión', CerrarSesion()),
             Entonces('la API confirma sin contenido', Ensure.that(Respuesta.estado(), equals(Estado.SinContenido))),

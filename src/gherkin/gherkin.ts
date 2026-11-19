@@ -6,7 +6,7 @@
  * Dado/Cuando/Entonces como pasos de primer nivel del escenario.
  *
  * ```ts
- * await actorCalled('Camila').attemptsTo(
+ * await actorCalled('Licho').attemptsTo(
  *     Dado('que #actor tiene una cuenta con saldo', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
  *     Cuando('compra 2 acciones de ISA', ComprarInstrumento.conId('ISA-CO').cantidad(2)),
  *     Entonces('la orden quedó ejecutada', LaOrdenQuedo.ejecutada()),

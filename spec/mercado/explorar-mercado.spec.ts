@@ -21,7 +21,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
 
         for (const ejemplo of ejemplos) {
             it(Escenario(`en ${ejemplo.pais} hay ${ejemplo.cantidad} instrumentos`, '@mercado'), async ({ actorCalled }) => {
-                await actorCalled('Camila').attemptsTo(
+                await actorCalled('Licho').attemptsTo(
                     Dado('que #actor inició sesión', conSesion),
                     Cuando(`filtra el mercado por ${ejemplo.pais}`, ExplorarElMercado.con({ country: ejemplo.pais })),
                     Entonces(
@@ -36,7 +36,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
     });
 
     it(Escenario('país y tipo se combinan', '@smoke', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('busca los ETF de Colombia', ExplorarElMercado.con({ country: 'CO', type: 'ETF' })),
             Entonces(
@@ -48,7 +48,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
     });
 
     it(Escenario('la búsqueda mira el ticker y el nombre', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('busca "ecopetrol"', ExplorarElMercado.con({ q: 'ecopetrol' })),
             Entonces('encuentra Ecopetrol', Ensure.that(Respuesta.valoresDe('id'), equals(['ECOPETROL-CO']))),
@@ -56,7 +56,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
     });
 
     it(Escenario('la paginación por cursor recorre todo sin repetir', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('pide el mercado de a 5', ExplorarElMercado.con({ limit: 5 })),
             Entonces(
@@ -82,7 +82,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
     });
 
     it(Escenario('un límite por encima de 100 se rechaza', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('pide 101 instrumentos por página', ExplorarElMercado.con({ limit: 101 })),
             Entonces('la API rechaza el límite', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('limit', 'TOO_LARGE')),
@@ -90,7 +90,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
     });
 
     it(Escenario('sin sesión no se ve el mercado', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor explora el mercado sin haber iniciado sesión', ExplorarElMercado.todo()),
             Entonces('la API pide autenticarse', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
             Y('no recibe instrumentos', Ensure.that(Respuesta.estado(), equals(Estado.NoAutorizado))),

@@ -9,7 +9,7 @@ describe(Caracteristica('Detalle de un instrumento'), () => {
     const conSesion = CrearUsuarioDePrueba.sinSaldo();
 
     it(Escenario('el detalle trae la ficha y la sesión del día', '@smoke', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('abre el detalle de ISA', VerElInstrumento.conId('ISA-CO')),
             Entonces(
@@ -24,7 +24,7 @@ describe(Caracteristica('Detalle de un instrumento'), () => {
     });
 
     it(Escenario('un instrumento que no existe da 404', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('pide un instrumento que no existe', VerElInstrumento.conId('NOEXISTE-CO')),
             Entonces('la API dice que no lo encuentra', LaApiRechaza.con('INSTRUMENT_NOT_FOUND')),
@@ -32,7 +32,7 @@ describe(Caracteristica('Detalle de un instrumento'), () => {
     });
 
     it(Escenario('un id con formato inválido se rechaza antes de buscarlo', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('pide un id sin país', VerElInstrumento.conId('isa')),
             Entonces('la API rechaza el formato', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('id', 'INVALID_FORMAT')),

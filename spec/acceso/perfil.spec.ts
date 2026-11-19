@@ -7,7 +7,7 @@ import { ConsultarSuPerfil, CrearUsuarioDePrueba, LaApiRechaza } from '../../src
 
 describe(Caracteristica('Ver el propio perfil'), () => {
     it(Escenario('con su token ve sus datos, los mismos que hay en la base', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una sesión abierta', CrearUsuarioDePrueba.sinSaldo('MX')),
             Cuando('consulta su perfil', ConsultarSuPerfil()),
             Entonces(
@@ -26,14 +26,14 @@ describe(Caracteristica('Ver el propio perfil'), () => {
     });
 
     it(Escenario('sin token no hay perfil', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor pide su perfil sin token', ConsultarSuPerfil.sinToken()),
             Entonces('la API pide autenticarse', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
         );
     });
 
     it(Escenario('con un token inválido tampoco', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor pide su perfil con un token inventado', ConsultarSuPerfil.conElToken('no.es-un.jwt')),
             Entonces('la API rechaza el token', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
         );

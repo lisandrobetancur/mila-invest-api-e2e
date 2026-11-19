@@ -62,7 +62,7 @@ export class CrearUsuarioDePrueba extends Task {
         await actor.attemptsTo(
             Http.exigiendoExito.post(Endpoints.postTestingUsers, {
                 password,
-                full_name: 'Camila Prueba',
+                full_name: 'Licho Prueba',
                 country: this.pais,
                 balances: this.saldos,
                 positions: [...this.posiciones],

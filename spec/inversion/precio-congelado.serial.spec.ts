@@ -21,7 +21,7 @@ import {
  */
 describe(Caracteristica('Montos exactos con el precio congelado'), () => {
     afterEach(async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(DevolverElControl('ISA-CO'));
+        await actorCalled('Licho').attemptsTo(DevolverElControl('ISA-CO'));
     });
 
     describe(EsquemaDelEscenario('la comisión es el 0,30 % del bruto, con un mínimo de COP 5.000'), () => {
@@ -34,7 +34,7 @@ describe(Caracteristica('Montos exactos con el precio congelado'), () => {
             it(
                 Escenario(`comprar ${ejemplo.cantidad} ISA cobra ${ejemplo.regla} de comisión`, '@inversion', '@precios'),
                 async ({ actorCalled }) => {
-                    await actorCalled('Camila').attemptsTo(
+                    await actorCalled('Licho').attemptsTo(
                         Dado('que ISA cotiza a 20.000,00', CongelarElPrecio.de('ISA-CO').en('20000.00')),
                         Y('#actor tiene 8.000.000 COP', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
                         Cuando(`previsualiza la compra de ${ejemplo.cantidad}`, PrevisualizarLaOrden.deCompra('ISA-CO').cantidad(ejemplo.cantidad)),

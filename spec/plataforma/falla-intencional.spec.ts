@@ -16,7 +16,7 @@ import { ComprarInstrumento, CrearUsuarioDePrueba } from '../../src/screenplay/t
  */
 describe(Caracteristica('Demostración de un fallo'), () => {
     it(Escenario('la comisión mínima no es la que esperamos', '@falla-intencional'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 8.000.000 COP', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
             Cuando('compra 1 acción de ISA', ComprarInstrumento.conId('ISA-CO').cantidad(1)),
             Entonces(

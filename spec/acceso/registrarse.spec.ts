@@ -8,7 +8,7 @@ import { LaApiRechaza, Registrarse, UsuarioNuevo } from '../../src/screenplay/ta
 describe(Caracteristica('Crear una cuenta'), () => {
     it(Escenario('un registro válido crea el usuario con la contraseña hasheada', '@smoke', '@acceso'), async ({ actorCalled }) => {
         const datos = UsuarioNuevo.de('CO');
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor se registra con sus datos', Registrarse.con(datos)),
             Entonces(
                 'la API crea la cuenta y le devuelve sus tokens',
@@ -41,7 +41,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
 
         for (const ejemplo of ejemplos) {
             it(Escenario(`en ${ejemplo.pais} con ${ejemplo.documento} la moneda base es ${ejemplo.moneda}`, '@acceso'), async ({ actorCalled }) => {
-                await actorCalled('Camila').attemptsTo(
+                await actorCalled('Licho').attemptsTo(
                     Cuando(`#actor se registra en ${ejemplo.pais}`, Registrarse.con(UsuarioNuevo.de(ejemplo.pais))),
                     Entonces(
                         `su moneda base es ${ejemplo.moneda}`,
@@ -58,7 +58,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
     it(Escenario('no se puede registrar un correo repetido', '@acceso'), async ({ actorCalled }) => {
         const datos = UsuarioNuevo.de('CO');
         const otro = { ...UsuarioNuevo.de('CO'), email: datos.email.toUpperCase() };
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor ya tiene una cuenta', Registrarse.con(datos), Ensure.that(Respuesta.estado(), equals(Estado.Creado))),
             Cuando('alguien se registra con el mismo correo en mayúsculas', Registrarse.con(otro)),
             Entonces('la API lo rechaza', LaApiRechaza.con('AUTH_EMAIL_TAKEN')),
@@ -69,7 +69,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
     it(Escenario('no se puede registrar un documento repetido en el mismo país', '@acceso'), async ({ actorCalled }) => {
         const datos = UsuarioNuevo.de('PE');
         const otro = { ...UsuarioNuevo.de('PE'), document_number: datos.document_number };
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor ya tiene una cuenta', Registrarse.con(datos), Ensure.that(Respuesta.estado(), equals(Estado.Creado))),
             Cuando('alguien se registra con su mismo documento', Registrarse.con(otro)),
             Entonces('la API lo rechaza', LaApiRechaza.con('AUTH_DOCUMENT_TAKEN')),
@@ -79,7 +79,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
 
     it(Escenario('los datos inválidos se rechazan campo por campo', '@acceso'), async ({ actorCalled }) => {
         const datos = { ...UsuarioNuevo.de('CO'), email: 'no-es-un-correo', password: 'corta' };
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor se registra con un correo y una contraseña inválidos', Registrarse.con(datos)),
             Entonces(
                 'la API dice qué campos están mal',

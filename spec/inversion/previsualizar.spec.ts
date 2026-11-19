@@ -7,7 +7,7 @@ import { CrearUsuarioDePrueba, LaApiRechaza, PrevisualizarLaOrden } from '../../
 
 describe(Caracteristica('Previsualizar una orden'), () => {
     it(Escenario('el preview calcula comisión y total sin escribir nada', '@smoke', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 8.000.000 COP', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
             Cuando('previsualiza la compra de 2 ISA', PrevisualizarLaOrden.deCompra('ISA-CO').cantidad(2)),
             Entonces(
@@ -28,7 +28,7 @@ describe(Caracteristica('Previsualizar una orden'), () => {
     });
 
     it(Escenario('el preview ya avisa si no alcanza el saldo', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene apenas 1.000 COP', CrearUsuarioDePrueba.conSaldo('1000', 'COP')),
             Cuando('previsualiza la compra de 1 ISA', PrevisualizarLaOrden.deCompra('ISA-CO').cantidad(1)),
             Entonces(

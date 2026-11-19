@@ -57,7 +57,7 @@ export default defineConfig<SerenityFixtures, SerenityWorkerFixtures>({
 
     use: {
         baseURL: env.baseUrl,
-        defaultActorName: 'Camila',
+        defaultActorName: 'Licho',
         // Solo API: sin fotógrafo (necesita una página). El reporte trae las
         // peticiones y respuestas de cada `Send`.
         crew: [],

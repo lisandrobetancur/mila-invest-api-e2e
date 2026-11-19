@@ -30,7 +30,7 @@ const documentoDe = (pais: Pais): Pick<DatosDeRegistro, 'document_type' | 'docum
 };
 
 export const unico = {
-    email: (): string => `camila.${sufijo()}@example.com`,
+    email: (): string => `licho.${sufijo()}@example.com`,
     /** Una contraseña descartable que cumple las reglas de la API; no es un secreto real. */
     password: (): string => `Clave-${sufijo()}9`,
 };
@@ -40,7 +40,7 @@ export const UsuarioNuevo = {
     de: (pais: Pais): DatosDeRegistro => ({
         email: unico.email(),
         password: unico.password(),
-        full_name: 'Camila Prueba',
+        full_name: 'Licho Prueba',
         country: pais,
         ...documentoDe(pais),
     }),

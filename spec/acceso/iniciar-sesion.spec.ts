@@ -7,7 +7,7 @@ import { ConsultarSuPerfil, CrearUsuarioDePrueba, IniciarSesion, LaApiRechaza, U
 
 describe(Caracteristica('Iniciar sesión'), () => {
     it(Escenario('con credenciales correctas recibe un par de tokens que sirve', '@smoke', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta', CrearUsuarioDePrueba.sinSaldo()),
             Cuando('inicia sesión con su correo y su contraseña', IniciarSesion.conSusCredenciales()),
             Entonces(
@@ -27,7 +27,7 @@ describe(Caracteristica('Iniciar sesión'), () => {
     });
 
     it(Escenario('con una contraseña incorrecta no entra', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta', CrearUsuarioDePrueba.sinSaldo()),
             Cuando('inicia sesión con una contraseña que no es la suya', IniciarSesion.conUnaContrasenaIncorrecta()),
             Entonces('la API rechaza las credenciales', LaApiRechaza.con('AUTH_INVALID_CREDENTIALS')),
@@ -36,7 +36,7 @@ describe(Caracteristica('Iniciar sesión'), () => {
     });
 
     it(Escenario('con un correo que no existe recibe el mismo error', '@acceso'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor inicia sesión con un correo sin cuenta', IniciarSesion.con(UsuarioNuevo.de('CO').email, 'Cualquiera-123')),
             Entonces('la API no dice si el correo existe', LaApiRechaza.con('AUTH_INVALID_CREDENTIALS')),
         );

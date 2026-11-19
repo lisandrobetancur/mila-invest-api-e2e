@@ -36,7 +36,7 @@ import { ComprarInstrumento, CrearUsuarioDePrueba } from '../../src/screenplay/t
 
 describe(Caracteristica('Comprar acciones a mercado'), () => {
     it(Escenario('la compra descuenta el saldo y queda en la base', '@smoke', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta con saldo', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
             Cuando('compra 2 acciones de ISA a mercado', ComprarInstrumento.conId('ISA-CO').cantidad(2)),
             Entonces(
@@ -54,7 +54,7 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
 });
 ```
 
-`#actor` se reemplaza por el nombre del actor en el reporte: "Dado que Camila
+`#actor` se reemplaza por el nombre del actor en el reporte: "Dado que Licho
 tiene una cuenta con saldo".
 
 ## Un error

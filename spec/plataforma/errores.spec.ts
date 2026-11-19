@@ -12,7 +12,7 @@ import { ConsultarElPortafolio, EnviarUnCuerpoMalformado, LaApiRechaza, PedirUna
  */
 describe(Caracteristica('Errores de la plataforma'), () => {
     it(Escenario('una ruta desconocida responde 404 con un Problem', '@plataforma'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor pide una ruta que no existe', PedirUnaRutaQueNoExiste()),
             Entonces('la API dice que no existe', LaApiRechaza.con('NOT_FOUND')),
             Y(
@@ -24,7 +24,7 @@ describe(Caracteristica('Errores de la plataforma'), () => {
     });
 
     it(Escenario('un endpoint protegido sin token responde 401', '@plataforma'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor pide un portafolio sin haber iniciado sesión', ConsultarElPortafolio()),
             Entonces('la API pide autenticarse', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
             Y('el estado del cuerpo coincide con el de la respuesta', Ensure.that(Respuesta.campo('status'), equals(Respuesta.estado()))),
@@ -34,7 +34,7 @@ describe(Caracteristica('Errores de la plataforma'), () => {
     it(Escenario('un cuerpo que no es JSON se rechaza como error de validación', '@plataforma'), async ({ actorCalled }) => {
         // El pedido original esperaba 400; la API lo responde como 422 VALIDATION_ERROR
         // (§7.3 del contrato: reemplaza el 400 de Fastify). Ver docs/api-notes.md.
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor manda un login con el JSON cortado', EnviarUnCuerpoMalformado()),
             Entonces(
                 'la API dice que el cuerpo no se pudo interpretar',

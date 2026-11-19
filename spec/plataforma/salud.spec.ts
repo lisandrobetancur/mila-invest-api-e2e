@@ -7,7 +7,7 @@ import { ConsultarLaSalud } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Salud del servicio'), () => {
     it(Escenario('la API y su base responden', '@smoke', '@plataforma'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Cuando('#actor consulta la salud de la API', ConsultarLaSalud()),
             Entonces(
                 'la API dice que ella y su base están bien',

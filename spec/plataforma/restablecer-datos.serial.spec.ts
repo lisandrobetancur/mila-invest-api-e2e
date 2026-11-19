@@ -18,7 +18,7 @@ import {
  */
 describe(Caracteristica('Restablecer los datos de prueba'), () => {
     it(Escenario('el reset borra todo y vuelve a sembrar la cuenta demo', '@plataforma', '@reset'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene un usuario de prueba', CrearUsuarioDePrueba.conSaldo('1000', 'COP')),
             Cuando('restablece los datos de la API', RestablecerLosDatos()),
             Entonces('su usuario ya no existe', Ensure.that(Cantidad.deUsuariosConEmail(notas().get('email')), equals(0))),

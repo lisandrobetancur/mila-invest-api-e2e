@@ -9,7 +9,7 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
     const conCincoIsa = CrearUsuarioDePrueba.sinSaldo().yLaPosicion('ISA-CO', 5);
 
     it(Escenario('una venta parcial acredita el neto y deja el resto de la posición', '@smoke', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 5 acciones de ISA y nada de efectivo', conCincoIsa),
             Cuando('vende 2', VenderInstrumento.conId('ISA-CO').cantidad(2)),
             Entonces(
@@ -29,7 +29,7 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
     });
 
     it(Escenario('vender toda la posición la cierra', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 5 acciones de ISA', conCincoIsa),
             Cuando('vende las 5', VenderInstrumento.conId('ISA-CO').cantidad(5)),
             Entonces('la venta queda ejecutada', Ensure.that(Respuesta.campo('status'), equals('FILLED'))),
@@ -38,7 +38,7 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
     });
 
     it(Escenario('no se puede vender más de lo que se tiene', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 5 acciones de ISA', conCincoIsa),
             Cuando('intenta vender 6', VenderInstrumento.conId('ISA-CO').cantidad(6)),
             Entonces(

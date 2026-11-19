@@ -21,7 +21,7 @@ describe(Caracteristica('Ver la actividad'), () => {
     ];
 
     it(Escenario('sin filtros lista todos sus movimientos, los mismos que hay en la base', '@seguimiento'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor compró ISA y depositó', ...conUnaCompraYUnDeposito),
             Cuando('consulta su actividad', ConsultarLaActividad()),
             Entonces(
@@ -34,7 +34,7 @@ describe(Caracteristica('Ver la actividad'), () => {
     });
 
     it(Escenario('filtrar por tipo muestra solo ese tipo', '@smoke', '@seguimiento'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor compró ISA y depositó', ...conUnaCompraYUnDeposito),
             Cuando('filtra su actividad por comisiones', ConsultarLaActividad.filtrando({ type: 'FEE' })),
             Entonces(
@@ -54,7 +54,7 @@ describe(Caracteristica('Ver la actividad'), () => {
     });
 
     it(Escenario('un rango de fechas futuro no trae nada', '@seguimiento'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor compró ISA y depositó', ...conUnaCompraYUnDeposito),
             Cuando('consulta su actividad desde 2099', ConsultarLaActividad.filtrando({ from: '2099-01-01T00:00:00Z' })),
             Entonces(
@@ -66,7 +66,7 @@ describe(Caracteristica('Ver la actividad'), () => {
     });
 
     it(Escenario('una fecha mal escrita se rechaza', '@seguimiento'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta', CrearUsuarioDePrueba.sinSaldo()),
             Cuando('filtra su actividad desde "ayer"', ConsultarLaActividad.filtrando({ from: 'ayer' })),
             Entonces('la API rechaza la fecha', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('from', 'INVALID_FORMAT')),
