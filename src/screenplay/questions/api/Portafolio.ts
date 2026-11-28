@@ -1,18 +1,14 @@
 import { Question, type QuestionAdapter } from '@serenity-js/core';
 import { LastResponse } from '@serenity-js/rest';
-import type { z } from 'zod';
 
-import { Esquemas } from '../../contract/contract.generated';
+import { PortfolioSchema, type PortfolioSummary, type Position } from '../../../api/schemas';
 
-export type Posicion = z.output<(typeof Esquemas)['getPortfolio']>['positions'][number];
-export type ResumenDelPortafolio = Pick<
-    z.output<(typeof Esquemas)['getPortfolio']>,
-    'base_currency' | 'total_value' | 'cash_value' | 'invested_value' | 'day_change' | 'day_change_pct'
->;
+export type Posicion = Position;
+export type ResumenDelPortafolio = PortfolioSummary;
 
 const portafolio = () =>
     Question.about('el portafolio de la respuesta', async (actor) =>
-        Esquemas.getPortfolio.parse(await actor.answer(LastResponse.body())),
+        PortfolioSchema.parse(await actor.answer(LastResponse.body())),
     );
 
 /** Preguntas sobre la última respuesta de `GET /portfolio`. */

@@ -2,6 +2,7 @@ import { type Answerable, type AnswersQuestions, Expectation, Question, type Que
 import { LastResponse } from '@serenity-js/rest';
 import Decimal from 'decimal.js';
 
+import type { Account } from '../../../api/schemas';
 import { Respuesta } from './Respuesta';
 
 /** Un monto tal como llega de la API (string decimal) o de la base (`NUMERIC` como texto). */
@@ -66,7 +67,7 @@ export const Monto = {
      */
     disponibleEn: (moneda: string): QuestionAdapter<string> =>
         Question.about(`el saldo disponible en ${moneda} según la API`, async (actor) => {
-            const cuentas = await actor.answer(LastResponse.body<{ currency: string; available: string }[]>());
+            const cuentas = await actor.answer(LastResponse.body<Account[]>());
             const cuenta = Array.isArray(cuentas) ? cuentas.find((una) => una.currency === moneda) : undefined;
             if (cuenta === undefined) {
                 throw new Error(`La última respuesta no trae la cuenta ${moneda}: ${JSON.stringify(cuentas)}`);
