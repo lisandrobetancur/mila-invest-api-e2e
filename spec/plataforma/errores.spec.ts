@@ -3,6 +3,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { ErrorDeLaApi, Respuesta } from '../../src/screenplay/questions';
+import { HttpStatus } from '../../src/screenplay/support';
 import { ConsultarElPortafolio, EnviarUnCuerpoMalformado, LaApiRechaza, PedirUnaRutaQueNoExiste } from '../../src/screenplay/tasks';
 
 /**
@@ -25,7 +26,7 @@ describe(Caracteristica('Errores de la plataforma'), () => {
 
     it(Escenario('un endpoint protegido sin token responde 401', '@plataforma'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor pide un portafolio sin haber iniciado sesión', ConsultarElPortafolio()),
+            Cuando('#actor pide un portafolio sin haber iniciado sesión', ConsultarElPortafolio(HttpStatus.Unauthorized)),
             Entonces('la API pide autenticarse', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
             Y('el estado del cuerpo coincide con el de la respuesta', Ensure.that(Respuesta.campo('status'), equals(Respuesta.estado()))),
         );

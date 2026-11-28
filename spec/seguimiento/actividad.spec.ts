@@ -3,6 +3,7 @@ import { containItemsWhereEachItem, Ensure, equals } from '@serenity-js/assertio
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { Cantidad, Estado, Monto, notas, Respuesta } from '../../src/screenplay/questions';
+import { HttpStatus } from '../../src/screenplay/support';
 import {
     ComprarInstrumento,
     ConsultarLaActividad,
@@ -70,7 +71,7 @@ describe(Caracteristica('Ver la actividad'), () => {
     it(Escenario('una fecha mal escrita se rechaza', '@seguimiento'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta', CrearUsuarioDePrueba.sinSaldo()),
-            Cuando('filtra su actividad desde "ayer"', ConsultarLaActividad.filtrando({ from: 'ayer' })),
+            Cuando('filtra su actividad desde "ayer"', ConsultarLaActividad.filtrando({ from: 'ayer' }, HttpStatus.UnprocessableEntity)),
             Entonces('la API rechaza la fecha', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('from', 'INVALID_FORMAT')),
         );
     });

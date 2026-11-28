@@ -1,33 +1,44 @@
-import { equals } from '@serenity-js/assertions';
-import { Check, Task } from '@serenity-js/core';
+import { Task, the } from '@serenity-js/core';
 
 import { type Consulta, Endpoints } from '../../contract/contract.generated';
 import { Http } from '../../interactions/Http';
-import { notas } from '../../notes/NotasDeSesion';
-import { Estado, Portafolio, Respuesta } from '../../questions/api';
+import { type ExpectedResponse, HttpStatus } from '../../support';
+import { verificarLaRespuesta } from '../comun';
 
 type FiltrosDeActividad = Consulta<'getTransactions'>;
 
-/** Si la API responde, deja los totales en `resumenDelPortafolio` para compararlos después. */
-export const ConsultarElPortafolio = (): Task =>
+/** Son consultas: sin `expectedResponse` por defecto. Los totales los guarda `RecordarElPortafolio`. */
+export const ConsultarElPortafolio = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
-        '#actor consulta su portafolio',
+        the`#actor consults their portfolio`,
         Http.get(Endpoints.getPortfolio),
-        Check.whether(Respuesta.estado(), equals(Estado.Ok)).andIfSo(notas().set('resumenDelPortafolio', Portafolio.resumen())),
+        ...verificarLaRespuesta(expectedStatus, expectedResponse),
     );
 
 export const ConsultarLaActividad = Object.assign(
-    (): Task => Task.where('#actor consulta su actividad', Http.get(Endpoints.getTransactions)),
+    (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        Task.where(
+            the`#actor consults their activity`,
+            Http.get(Endpoints.getTransactions),
+            ...verificarLaRespuesta(expectedStatus, expectedResponse),
+        ),
     {
-        filtrando: (filtros: FiltrosDeActividad): Task =>
+        filtrando: (
+            filtros: FiltrosDeActividad,
+            expectedStatus: number = HttpStatus.OK,
+            expectedResponse?: ExpectedResponse,
+        ): Task =>
             Task.where(
-                `#actor consulta su actividad (${Object.entries(filtros)
-                    .map(([clave, valor]) => `${clave}=${String(valor)}`)
-                    .join(', ')})`,
+                the`#actor consults their activity filtered by ${filtros}`,
                 Http.get(Endpoints.getTransactions, { consulta: filtros }),
+                ...verificarLaRespuesta(expectedStatus, expectedResponse),
             ),
     },
 );
 
-export const ConsultarElResumen = (): Task =>
-    Task.where('#actor consulta el resumen de su inicio', Http.get(Endpoints.getDashboardSummary));
+export const ConsultarElResumen = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    Task.where(
+        the`#actor consults their home summary`,
+        Http.get(Endpoints.getDashboardSummary),
+        ...verificarLaRespuesta(expectedStatus, expectedResponse),
+    );
