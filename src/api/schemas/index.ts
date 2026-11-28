@@ -7,3 +7,4 @@
  * tipo sale del esquema con `z.infer`.
  */
 export * from './ApiErrorSchema';
+export * from './AuthSchemas';
