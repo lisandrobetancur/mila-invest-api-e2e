@@ -12,7 +12,9 @@
  * - toda respuesta exitosa se valida contra su esquema del contrato, y todo
  *   error contra `Problem`: si la forma no coincide, falla el paso que llamó.
  *
- * Las tareas nunca tocan axios ni arman headers a mano.
+ * El estado y el contenido los verifica cada tarea, con su `expectedStatus` y
+ * su `expectedResponse` (ver `verificarLaRespuesta`). Las tareas nunca tocan
+ * axios ni arman headers a mano.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -28,7 +30,7 @@ import {
     type NombreDeEndpoint,
 } from '../contract/contract.generated';
 import { notas } from '../notes/NotasDeSesion';
-import { estadoConElProblema, violacionesDe } from '../questions/api/Contrato';
+import { violacionesDe } from '../questions/api/Contrato';
 
 type ParametrosDeRuta<E extends Endpoint> = E['parametrosDeRuta'][number];
 
@@ -77,7 +79,7 @@ const headersDe = <E extends Endpoint>(
     opciones: Opciones<E>,
     extra: Record<string, string>,
 ): QuestionAdapter<Record<string, string>> =>
-    Question.about('los headers de la petición', async (actor) => {
+    Question.about('the request headers', async (actor) => {
         const headers: Record<string, string> = { Accept: 'application/json', ...extra };
 
         let token: string | null = null;
@@ -126,15 +128,11 @@ const validarLaForma = (endpoint: Endpoint) => {
     ];
 };
 
-/** Falla mostrando el código y el detalle del error, no solo el estado. */
-const exigirExito = (endpoint: Endpoint) =>
-    Ensure.that(estadoConElProblema(), equals(String(endpoint.estadoDeExito)));
-
 export const Http = {
     /** `GET` a una operación del contrato. */
     get: <E extends Endpoint>(endpoint: E, opciones: Opciones<E> = {}): Task =>
         Task.where(
-            `#actor llama a ${endpoint.metodo} ${endpoint.ruta}`,
+            `#actor calls ${endpoint.metodo} ${endpoint.ruta}`,
             Send.a(GetRequest.to(rutaDe(endpoint, opciones.ruta)).using(configDe(endpoint, opciones))),
             ...validarLaForma(endpoint),
         ),
@@ -146,7 +144,7 @@ export const Http = {
      */
     post: <E extends Endpoint>(endpoint: E, cuerpo?: Answerable<CuerpoDe<E>>, opciones: Opciones<E> = {}): Task =>
         Task.where(
-            `#actor llama a ${endpoint.metodo} ${endpoint.ruta}`,
+            `#actor calls ${endpoint.metodo} ${endpoint.ruta}`,
             Send.a(PostRequest.to(rutaDe(endpoint, opciones.ruta)).with(cuerpo ?? {}).using(configDe(endpoint, opciones))),
             ...validarLaForma(endpoint),
         ),
@@ -154,7 +152,7 @@ export const Http = {
     /** `POST` con un cuerpo que no es JSON válido, para probar cómo lo rechaza la API. */
     postCrudo: <E extends Endpoint>(endpoint: E, texto: string, opciones: Opciones<E> = {}): Task =>
         Task.where(
-            `#actor llama a ${endpoint.metodo} ${endpoint.ruta} con un cuerpo crudo`,
+            `#actor calls ${endpoint.metodo} ${endpoint.ruta} with a raw body`,
             Send.a(
                 PostRequest.to(rutaDe(endpoint, opciones.ruta))
                     .with(texto)
@@ -170,20 +168,8 @@ export const Http = {
     /** `GET` a una ruta que **no** está en el contrato (para el 404 de ruta desconocida). */
     getFueraDelContrato: (ruta: string): Task =>
         Task.where(
-            `#actor llama a GET ${ruta}`,
+            `#actor calls GET ${ruta}`,
             Send.a(GetRequest.to(ruta).using({ headers: { Accept: 'application/json' } })),
             Ensure.that(violacionesDe(Esquemas.Problem, 'Problem'), equals([])),
         ),
-
-    /** Las mismas llamadas, pero exigen el estado de éxito del contrato: para preparar escenarios. */
-    exigiendoExito: {
-        get: <E extends Endpoint>(endpoint: E, opciones: Opciones<E> = {}): Task =>
-            Task.where(`#actor consigue ${endpoint.metodo} ${endpoint.ruta}`, Http.get(endpoint, opciones), exigirExito(endpoint)),
-        post: <E extends Endpoint>(endpoint: E, cuerpo?: Answerable<CuerpoDe<E>>, opciones: Opciones<E> = {}): Task =>
-            Task.where(
-                `#actor consigue ${endpoint.metodo} ${endpoint.ruta}`,
-                Http.post(endpoint, cuerpo, opciones),
-                exigirExito(endpoint),
-            ),
-    },
 };

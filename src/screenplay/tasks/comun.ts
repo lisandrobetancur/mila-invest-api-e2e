@@ -125,7 +125,7 @@ export class LaApiRechaza extends Task {
         private readonly codigo: CodigoDeError,
         private readonly campos: readonly string[],
     ) {
-        super(`#actor ve que la API rechaza la petición con ${codigo}`);
+        super(`#actor sees that the API rejects the request with ${codigo}`);
     }
 
     /** Además, el `Problem` trae ese error en ese campo. */
