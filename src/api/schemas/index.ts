@@ -10,3 +10,4 @@ export * from './ApiErrorSchema';
 export * from './AuthSchemas';
 export * from './AccountSchemas';
 export * from './OrderSchemas';
+export * from './MarketSchemas';
