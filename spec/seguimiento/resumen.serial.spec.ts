@@ -9,6 +9,7 @@ import {
     CrearUsuarioDePrueba,
     DetenerElReloj,
     DevolverElControl,
+    RecordarElPortafolio,
 } from '../../src/screenplay/tasks';
 
 /**
@@ -28,7 +29,12 @@ describe(Caracteristica('Resumen del inicio'), () => {
                 '#actor tiene 2.000.000 COP, 3 ISA y 2 Credicorp',
                 CrearUsuarioDePrueba.conSaldo('2000000', 'COP').yLaPosicion('ISA-CO', 3).yLaPosicion('BAP-PE', 2),
             ),
-            Y('vio su portafolio', ConsultarElPortafolio(), Ensure.that(Respuesta.estado(), equals(Estado.Ok))),
+            Y(
+                'vio su portafolio',
+                ConsultarElPortafolio(),
+                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
+                RecordarElPortafolio(),
+            ),
             Cuando('abre el resumen del inicio', ConsultarElResumen()),
             Entonces(
                 'los totales son los mismos del portafolio',

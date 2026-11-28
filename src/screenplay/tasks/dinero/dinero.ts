@@ -1,33 +1,42 @@
-import { equals } from '@serenity-js/assertions';
-import { Check, Question, Task } from '@serenity-js/core';
+import { Task, the } from '@serenity-js/core';
 
-import { Endpoints, Esquemas } from '../../contract/contract.generated';
+import type { Deposit } from '../../../api/schemas';
+import { Endpoints } from '../../contract/contract.generated';
 import { Http } from '../../interactions/Http';
-import { notas } from '../../notes/NotasDeSesion';
-import { Estado, Respuesta } from '../../questions/api';
-
-const depositoDeLaRespuesta = () =>
-    Question.about('el depósito de la respuesta', async (actor) =>
-        Esquemas.postAccountsByCurrencyDeposits.parse(await actor.answer(Respuesta.cuerpo())),
-    );
+import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
+import { siEsElCaminoFeliz, verificarLaRespuesta } from '../comun';
 
 /**
  * `Depositar.monto('1000000').en('COP')`. El monto viaja como string decimal,
- * como lo pide el contrato. Si la API lo acepta, queda en `ultimoDeposito`.
+ * como lo pide el contrato.
+ *
+ * Por defecto espera 201 y un depósito en esa moneda. El monto no entra en el
+ * default: se envía `"1000000"` y la API responde `"1000000.00"`; los montos se
+ * comparan con `Monto`. El depósito lo guarda `RecordarElDeposito`.
  */
 export const Depositar = {
     monto: (monto: string) => ({
-        en: (moneda: string): Task =>
+        en: (
+            moneda: string,
+            expectedStatus: number = HttpStatus.Created,
+            expectedResponse: ExpectedResponse | undefined = siEsElCaminoFeliz(
+                expectedStatus,
+                HttpStatus.Created,
+                hasFields<Deposit>({ type: 'DEPOSIT', currency: moneda as Deposit['currency'] }),
+            ),
+        ): Task =>
             Task.where(
-                `#actor deposita ${monto} ${moneda}`,
+                the`#actor deposits ${monto} ${moneda}`,
                 Http.post(Endpoints.postAccountsByCurrencyDeposits, { amount: monto }, { ruta: { currency: moneda } }),
-                Check.whether(Respuesta.estado(), equals(Estado.Creado)).andIfSo(
-                    notas().set('ultimoDeposito', depositoDeLaRespuesta()),
-                ),
+                ...verificarLaRespuesta(expectedStatus, expectedResponse),
             ),
     }),
 };
 
-/** `GET /accounts`, exigiendo éxito: para leer el saldo con `Monto.disponibleEn(…)`. */
-export const ConsultarLosSaldos = (): Task =>
-    Task.where('#actor consulta sus saldos', Http.exigiendoExito.get(Endpoints.getAccounts));
+/** `GET /accounts`: para leer el saldo con `Monto.disponibleEn(…)`. */
+export const ConsultarLosSaldos = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    Task.where(
+        the`#actor consults their balances`,
+        Http.get(Endpoints.getAccounts),
+        ...verificarLaRespuesta(expectedStatus, expectedResponse),
+    );

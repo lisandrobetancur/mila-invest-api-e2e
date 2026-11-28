@@ -3,6 +3,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
 import { Cantidad, Estado, Monto, Respuesta, Saldo } from '../../src/screenplay/questions';
+import { HttpStatus } from '../../src/screenplay/support';
 import { ConsultarLosSaldos, CrearUsuarioDePrueba, Depositar, LaApiRechaza } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Depositar dinero virtual'), () => {
@@ -54,7 +55,7 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
             it(Escenario(`un monto ${ejemplo.porque} da ${ejemplo.campo}`, '@dinero'), async ({ actorCalled }) => {
                 await actorCalled('Licho').attemptsTo(
                     Dado('que #actor tiene una cuenta sin saldo', CrearUsuarioDePrueba.sinSaldo()),
-                    Cuando(`deposita ${ejemplo.monto} COP`, Depositar.monto(ejemplo.monto).en('COP')),
+                    Cuando(`deposita ${ejemplo.monto} COP`, Depositar.monto(ejemplo.monto).en('COP', HttpStatus.UnprocessableEntity)),
                     Entonces('la API rechaza el monto', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('amount', ejemplo.campo)),
                     Y(
                         'su saldo sigue en cero y no hay depósitos en la base',
@@ -73,7 +74,7 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
             it(Escenario(`depositar en ${moneda} se rechaza`, '@dinero'), async ({ actorCalled }) => {
                 await actorCalled('Licho').attemptsTo(
                     Dado('que #actor tiene una cuenta', CrearUsuarioDePrueba.sinSaldo()),
-                    Cuando(`deposita 100 ${moneda}`, Depositar.monto('100').en(moneda)),
+                    Cuando(`deposita 100 ${moneda}`, Depositar.monto('100').en(moneda, HttpStatus.UnprocessableEntity)),
                     Entonces(
                         'la API rechaza la moneda',
                         LaApiRechaza.con('VALIDATION_ERROR').enElCampo('currency', 'NOT_ALLOWED'),

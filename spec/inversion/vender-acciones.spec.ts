@@ -3,7 +3,8 @@ import { Ensure, equals, isFalse } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { Cantidad, Estado, Existe, Fila, Filas, Monto, notas, Respuesta, Saldo } from '../../src/screenplay/questions';
-import { CrearUsuarioDePrueba, LaApiRechaza, VenderInstrumento } from '../../src/screenplay/tasks';
+import { HttpStatus } from '../../src/screenplay/support';
+import { CrearUsuarioDePrueba, LaApiRechaza, RecordarLaOrden, VenderInstrumento } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Vender acciones a mercado'), () => {
     const conCincoIsa = CrearUsuarioDePrueba.sinSaldo().yLaPosicion('ISA-CO', 5);
@@ -11,7 +12,7 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
     it(Escenario('una venta parcial acredita el neto y deja el resto de la posición', '@smoke', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 5 acciones de ISA y nada de efectivo', conCincoIsa),
-            Cuando('vende 2', VenderInstrumento.conId('ISA-CO').cantidad(2)),
+            Cuando('vende 2', VenderInstrumento.conId('ISA-CO').cantidad(2), RecordarLaOrden()),
             Entonces(
                 'la venta queda ejecutada por el bruto menos la comisión',
                 Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
@@ -40,7 +41,7 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
     it(Escenario('no se puede vender más de lo que se tiene', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 5 acciones de ISA', conCincoIsa),
-            Cuando('intenta vender 6', VenderInstrumento.conId('ISA-CO').cantidad(6)),
+            Cuando('intenta vender 6', VenderInstrumento.conId('ISA-CO').cantidad(6, HttpStatus.UnprocessableEntity)),
             Entonces(
                 'la API lo rechaza por posición insuficiente',
                 LaApiRechaza.con('INSUFFICIENT_POSITION').enElCampo('quantity', 'TOO_LARGE'),

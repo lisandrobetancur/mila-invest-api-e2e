@@ -3,6 +3,7 @@ import { Ensure, equals, isGreaterThan, isLessThan } from '@serenity-js/assertio
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario } from '../../src/gherkin/gherkin';
 import { Estado, Respuesta } from '../../src/screenplay/questions';
+import { HttpStatus } from '../../src/screenplay/support';
 import { CrearUsuarioDePrueba, LaApiRechaza, VerLosPrecios } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Serie de precios'), () => {
@@ -32,7 +33,10 @@ describe(Caracteristica('Serie de precios'), () => {
     it(Escenario('un rango que no existe se rechaza', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
-            Cuando('pide los precios en un rango de 2 días', VerLosPrecios.de('ISA-CO').enUnRangoInvalido('2D')),
+            Cuando(
+                'pide los precios en un rango de 2 días',
+                VerLosPrecios.de('ISA-CO').enUnRangoInvalido('2D', HttpStatus.UnprocessableEntity),
+            ),
             Entonces('la API rechaza el rango', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('range', 'NOT_ALLOWED')),
         );
     });
@@ -40,7 +44,10 @@ describe(Caracteristica('Serie de precios'), () => {
     it(Escenario('los precios de un instrumento que no existe dan 404', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
-            Cuando('pide los precios de un instrumento inexistente', VerLosPrecios.de('NOEXISTE-PE').enElRango('1M')),
+            Cuando(
+                'pide los precios de un instrumento inexistente',
+                VerLosPrecios.de('NOEXISTE-PE').enElRango('1M', HttpStatus.NotFound),
+            ),
             Entonces('la API dice que no lo encuentra', LaApiRechaza.con('INSTRUMENT_NOT_FOUND')),
         );
     });

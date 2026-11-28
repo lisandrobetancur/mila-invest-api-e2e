@@ -3,13 +3,14 @@ import { Ensure, equals, includes, not, startsWith } from '@serenity-js/assertio
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Pero, Y } from '../../src/gherkin/gherkin';
 import { Cantidad, Estado, Fila, Respuesta } from '../../src/screenplay/questions';
-import { LaApiRechaza, Registrarse, UsuarioNuevo } from '../../src/screenplay/tasks';
+import { HttpStatus } from '../../src/screenplay/support';
+import { LaApiRechaza, RecordarLaSesion, Registrarse, UsuarioNuevo } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Crear una cuenta'), () => {
     it(Escenario('un registro válido crea el usuario con la contraseña hasheada', '@smoke', '@acceso'), async ({ actorCalled }) => {
         const datos = UsuarioNuevo.de('CO');
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor se registra con sus datos', Registrarse.con(datos)),
+            Cuando('#actor se registra con sus datos', Registrarse.con(datos), RecordarLaSesion(datos.password)),
             Entonces(
                 'la API crea la cuenta y le devuelve sus tokens',
                 Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
@@ -41,8 +42,9 @@ describe(Caracteristica('Crear una cuenta'), () => {
 
         for (const ejemplo of ejemplos) {
             it(Escenario(`en ${ejemplo.pais} con ${ejemplo.documento} la moneda base es ${ejemplo.moneda}`, '@acceso'), async ({ actorCalled }) => {
+                const datos = UsuarioNuevo.de(ejemplo.pais);
                 await actorCalled('Licho').attemptsTo(
-                    Cuando(`#actor se registra en ${ejemplo.pais}`, Registrarse.con(UsuarioNuevo.de(ejemplo.pais))),
+                    Cuando(`#actor se registra en ${ejemplo.pais}`, Registrarse.con(datos), RecordarLaSesion(datos.password)),
                     Entonces(
                         `su moneda base es ${ejemplo.moneda}`,
                         Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
@@ -60,7 +62,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
         const otro = { ...UsuarioNuevo.de('CO'), email: datos.email.toUpperCase() };
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor ya tiene una cuenta', Registrarse.con(datos), Ensure.that(Respuesta.estado(), equals(Estado.Creado))),
-            Cuando('alguien se registra con el mismo correo en mayúsculas', Registrarse.con(otro)),
+            Cuando('alguien se registra con el mismo correo en mayúsculas', Registrarse.con(otro, HttpStatus.Conflict)),
             Entonces('la API lo rechaza', LaApiRechaza.con('AUTH_EMAIL_TAKEN')),
             Y('en la base sigue habiendo un solo usuario con ese correo', Ensure.that(Cantidad.deUsuariosConEmail(datos.email), equals(1))),
         );
@@ -71,7 +73,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
         const otro = { ...UsuarioNuevo.de('PE'), document_number: datos.document_number };
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor ya tiene una cuenta', Registrarse.con(datos), Ensure.that(Respuesta.estado(), equals(Estado.Creado))),
-            Cuando('alguien se registra con su mismo documento', Registrarse.con(otro)),
+            Cuando('alguien se registra con su mismo documento', Registrarse.con(otro, HttpStatus.Conflict)),
             Entonces('la API lo rechaza', LaApiRechaza.con('AUTH_DOCUMENT_TAKEN')),
             Y('ese otro usuario no quedó en la base', Ensure.that(Cantidad.deUsuariosConEmail(otro.email), equals(0))),
         );
@@ -80,7 +82,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
     it(Escenario('los datos inválidos se rechazan campo por campo', '@acceso'), async ({ actorCalled }) => {
         const datos = { ...UsuarioNuevo.de('CO'), email: 'no-es-un-correo', password: 'corta' };
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor se registra con un correo y una contraseña inválidos', Registrarse.con(datos)),
+            Cuando('#actor se registra con un correo y una contraseña inválidos', Registrarse.con(datos, HttpStatus.UnprocessableEntity)),
             Entonces(
                 'la API dice qué campos están mal',
                 LaApiRechaza.con('VALIDATION_ERROR').enElCampo('email', 'INVALID_FORMAT').enElCampo('password', 'TOO_SHORT'),

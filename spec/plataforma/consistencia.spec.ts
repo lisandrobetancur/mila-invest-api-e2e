@@ -10,6 +10,7 @@ import {
     ConsultarLosSaldos,
     CrearUsuarioDePrueba,
     Depositar,
+    RecordarLaOrden,
     VenderInstrumento,
     VerificarElLedger,
 } from '../../src/screenplay/tasks';
@@ -28,6 +29,7 @@ describe(Caracteristica('La API y la base dicen lo mismo'), () => {
                 VenderInstrumento.conId('ISA-CO').cantidad(2),
                 Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
                 ComprarInstrumento.conId('ECOPETROL-CO').cantidad(4),
+                RecordarLaOrden(),
                 Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
             ),
             Entonces(

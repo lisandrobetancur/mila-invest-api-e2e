@@ -3,7 +3,14 @@ import { containItemsWhereEachItem, Ensure, equals, not } from '@serenity-js/ass
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
 import { Estado, Respuesta } from '../../src/screenplay/questions';
-import { CrearUsuarioDePrueba, ExplorarElMercado, LaApiRechaza, VerLaSiguientePagina } from '../../src/screenplay/tasks';
+import { HttpStatus } from '../../src/screenplay/support';
+import {
+    CrearUsuarioDePrueba,
+    ExplorarElMercado,
+    LaApiRechaza,
+    RecordarLaSiguientePagina,
+    VerLaSiguientePagina,
+} from '../../src/screenplay/tasks';
 
 /**
  * El catálogo es el del seed (13 instrumentos, ordenados por país y ticker) y
@@ -58,7 +65,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
     it(Escenario('la paginación por cursor recorre todo sin repetir', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
-            Cuando('pide el mercado de a 5', ExplorarElMercado.con({ limit: 5 })),
+            Cuando('pide el mercado de a 5', ExplorarElMercado.con({ limit: 5 }), RecordarLaSiguientePagina()),
             Entonces(
                 'la primera página son los 5 de Colombia y hay más',
                 Ensure.that(
@@ -67,7 +74,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
                 ),
                 Ensure.that(Respuesta.campo('next_cursor'), not(equals(null))),
             ),
-            Cuando('pide la página siguiente', VerLaSiguientePagina(5)),
+            Cuando('pide la página siguiente', VerLaSiguientePagina(5), RecordarLaSiguientePagina()),
             Entonces(
                 'siguen México y el primero de Perú',
                 Ensure.that(Respuesta.valoresDe('id'), equals(['AMXB-MX', 'CEMEXCPO-MX', 'GFNORTEO-MX', 'WALMEX-MX', 'BAP-PE'])),
@@ -84,14 +91,14 @@ describe(Caracteristica('Explorar el mercado'), () => {
     it(Escenario('un límite por encima de 100 se rechaza', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
-            Cuando('pide 101 instrumentos por página', ExplorarElMercado.con({ limit: 101 })),
+            Cuando('pide 101 instrumentos por página', ExplorarElMercado.con({ limit: 101 }, HttpStatus.UnprocessableEntity)),
             Entonces('la API rechaza el límite', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('limit', 'TOO_LARGE')),
         );
     });
 
     it(Escenario('sin sesión no se ve el mercado', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor explora el mercado sin haber iniciado sesión', ExplorarElMercado.todo()),
+            Cuando('#actor explora el mercado sin haber iniciado sesión', ExplorarElMercado.todo(HttpStatus.Unauthorized)),
             Entonces('la API pide autenticarse', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
             Y('no recibe instrumentos', Ensure.that(Respuesta.estado(), equals(Estado.NoAutorizado))),
         );
