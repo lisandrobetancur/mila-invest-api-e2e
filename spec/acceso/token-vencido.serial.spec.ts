@@ -5,11 +5,11 @@ import { ConsultarSuPerfil, CrearUsuarioDePrueba, DetenerElReloj, DevolverElCont
 // Serial: mueve el reloj de la API, que es global.
 describe(Caracteristica('Vencimiento del access token'), () => {
     afterEach(async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(DevolverElControl());
+        await actorCalled('Licho').attemptsTo(DevolverElControl());
     });
 
     it(Escenario('pasados 15 minutos el access token vence', '@acceso', '@reloj'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una sesión abierta', CrearUsuarioDePrueba.sinSaldo()),
             Y('pasan 16 minutos en el reloj de la API', DetenerElReloj.dentroDe(16)),
             Cuando('consulta su perfil', ConsultarSuPerfil()),

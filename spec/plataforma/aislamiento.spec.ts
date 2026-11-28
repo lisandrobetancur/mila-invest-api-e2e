@@ -7,15 +7,15 @@ import { ComprarInstrumento, ConsultarLaOrden, CrearUsuarioDePrueba, LaApiRechaz
 
 describe(Caracteristica('Cada usuario ve solo lo suyo'), () => {
     it(Escenario('la orden de otro usuario responde 404', '@plataforma'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor compró ISA', CrearUsuarioDePrueba.conSaldo('8000000', 'COP'), ComprarInstrumento.conId('ISA-CO').cantidad(1)),
             Entonces('la orden es suya', ConsultarLaOrden.ultima(), Ensure.that(Respuesta.estado(), equals(Estado.Ok))),
         );
-        const ordenDeCamila = await actorCalled('Camila').answer(notas().get('ultimaOrden').id);
+        const ordenDeLicho = await actorCalled('Licho').answer(notas().get('ultimaOrden').id);
 
         await actorCalled('Lucía').attemptsTo(
             Dado('que #actor tiene su propia cuenta', CrearUsuarioDePrueba.sinSaldo()),
-            Cuando('pide la orden de Camila', ConsultarLaOrden.conId(ordenDeCamila)),
+            Cuando('pide la orden de Licho', ConsultarLaOrden.conId(ordenDeLicho)),
             Entonces('la API responde como si no existiera', LaApiRechaza.con('ORDER_NOT_FOUND')),
         );
     });

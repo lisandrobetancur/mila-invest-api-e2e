@@ -13,7 +13,7 @@ describe(Caracteristica('Serie de precios'), () => {
 
         for (const rango of rangos) {
             it(Escenario(`el rango ${rango} trae puntos en la moneda del instrumento`, '@mercado'), async ({ actorCalled }) => {
-                await actorCalled('Camila').attemptsTo(
+                await actorCalled('Licho').attemptsTo(
                     Dado('que #actor inició sesión', conSesion),
                     Cuando(`pide los precios de WALMEX en ${rango}`, VerLosPrecios.de('WALMEX-MX').enElRango(rango)),
                     Entonces(
@@ -30,7 +30,7 @@ describe(Caracteristica('Serie de precios'), () => {
     });
 
     it(Escenario('un rango que no existe se rechaza', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('pide los precios en un rango de 2 días', VerLosPrecios.de('ISA-CO').enUnRangoInvalido('2D')),
             Entonces('la API rechaza el rango', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('range', 'NOT_ALLOWED')),
@@ -38,7 +38,7 @@ describe(Caracteristica('Serie de precios'), () => {
     });
 
     it(Escenario('los precios de un instrumento que no existe dan 404', '@mercado'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', conSesion),
             Cuando('pide los precios de un instrumento inexistente', VerLosPrecios.de('NOEXISTE-PE').enElRango('1M')),
             Entonces('la API dice que no lo encuentra', LaApiRechaza.con('INSTRUMENT_NOT_FOUND')),

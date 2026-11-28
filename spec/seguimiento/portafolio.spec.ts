@@ -7,7 +7,7 @@ import { ConsultarElPortafolio, CrearUsuarioDePrueba } from '../../src/screenpla
 
 describe(Caracteristica('Ver el portafolio'), () => {
     it(Escenario('el portafolio muestra posiciones, efectivo y totales coherentes', '@smoke', '@seguimiento'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado(
                 'que #actor tiene 1.000.000 COP, 10 Ecopetrol y 5 Walmex',
                 CrearUsuarioDePrueba.conSaldo('1000000', 'COP').yLaPosicion('ECOPETROL-CO', 10).yLaPosicion('WALMEX-MX', 5),
@@ -45,7 +45,7 @@ describe(Caracteristica('Ver el portafolio'), () => {
     });
 
     it(Escenario('un usuario nuevo tiene el portafolio vacío', '@seguimiento'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor acaba de crear su cuenta en Perú', CrearUsuarioDePrueba.sinSaldo('PE')),
             Cuando('consulta su portafolio', ConsultarElPortafolio()),
             Entonces(

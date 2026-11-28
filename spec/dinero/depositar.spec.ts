@@ -7,7 +7,7 @@ import { ConsultarLosSaldos, CrearUsuarioDePrueba, Depositar, LaApiRechaza } fro
 
 describe(Caracteristica('Depositar dinero virtual'), () => {
     it(Escenario('un depósito sube el saldo, según la API y según la base', '@smoke', '@dinero'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta sin saldo', CrearUsuarioDePrueba.sinSaldo()),
             Cuando('deposita 1.500.000,50 COP', Depositar.monto('1500000.50').en('COP')),
             Entonces(
@@ -31,7 +31,7 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
     });
 
     it(Escenario('un monto grande conserva todos sus dígitos', '@dinero'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta sin saldo', CrearUsuarioDePrueba.sinSaldo()),
             Cuando('deposita el máximo permitido menos un centavo', Depositar.monto('99999999.99').en('COP')),
             Entonces(
@@ -52,7 +52,7 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
 
         for (const ejemplo of ejemplos) {
             it(Escenario(`un monto ${ejemplo.porque} da ${ejemplo.campo}`, '@dinero'), async ({ actorCalled }) => {
-                await actorCalled('Camila').attemptsTo(
+                await actorCalled('Licho').attemptsTo(
                     Dado('que #actor tiene una cuenta sin saldo', CrearUsuarioDePrueba.sinSaldo()),
                     Cuando(`deposita ${ejemplo.monto} COP`, Depositar.monto(ejemplo.monto).en('COP')),
                     Entonces('la API rechaza el monto', LaApiRechaza.con('VALIDATION_ERROR').enElCampo('amount', ejemplo.campo)),
@@ -71,7 +71,7 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
         // de ruta (ver docs/api-notes.md, "Pedidos al equipo de la API").
         for (const moneda of ['USD', 'ARS']) {
             it(Escenario(`depositar en ${moneda} se rechaza`, '@dinero'), async ({ actorCalled }) => {
-                await actorCalled('Camila').attemptsTo(
+                await actorCalled('Licho').attemptsTo(
                     Dado('que #actor tiene una cuenta', CrearUsuarioDePrueba.sinSaldo()),
                     Cuando(`deposita 100 ${moneda}`, Depositar.monto('100').en(moneda)),
                     Entonces(

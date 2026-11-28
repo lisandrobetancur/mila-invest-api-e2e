@@ -13,7 +13,7 @@
     "test:serial": "playwright test --project=api-serial --no-deps",
     "contract:sync": "tsx scripts/sync-contract.ts",
     "contract:check": "tsx scripts/sync-contract.ts --check",
-    "report": "html-reporter serve --dir ./reports/serenity-js --open",
+    "report": "tsx scripts/open-report.ts",
     "clean": "rimraf reports playwright-report test-results",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"

@@ -16,7 +16,7 @@ import {
 
 describe(Caracteristica('La API y la base dicen lo mismo'), () => {
     it(Escenario('después de operar, saldos, órdenes y posiciones coinciden', '@smoke', '@plataforma'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado(
                 'que #actor tiene 3.000.000 COP y 5 ISA',
                 CrearUsuarioDePrueba.conSaldo('3000000', 'COP').yLaPosicion('ISA-CO', 5),

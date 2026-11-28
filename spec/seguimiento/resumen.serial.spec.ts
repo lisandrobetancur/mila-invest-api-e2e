@@ -18,11 +18,11 @@ import {
  */
 describe(Caracteristica('Resumen del inicio'), () => {
     afterEach(async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(DevolverElControl());
+        await actorCalled('Licho').attemptsTo(DevolverElControl());
     });
 
     it(Escenario('el resumen del dashboard coincide con el portafolio', '@seguimiento', '@reloj'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que el reloj de la API está detenido en un miércoles de mercado', DetenerElReloj.en('2026-11-18T16:00:00Z')),
             Y(
                 '#actor tiene 2.000.000 COP, 3 ISA y 2 Credicorp',

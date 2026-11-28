@@ -24,7 +24,7 @@ import {
 
 describe(Caracteristica('Comprar acciones a mercado'), () => {
     it(Escenario('la compra descuenta el saldo y queda en la base', '@smoke', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene una cuenta con 8.000.000 COP', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
             Cuando('compra 2 acciones de ISA a mercado', ComprarInstrumento.conId('ISA-CO').cantidad(2)),
             Entonces(
@@ -63,7 +63,7 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
     });
 
     it(Escenario('sin saldo suficiente la compra se rechaza y no deja rastro', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene apenas 10.000 COP', CrearUsuarioDePrueba.conSaldo('10000', 'COP')),
             Cuando('intenta comprar 2 acciones de ISA', ComprarInstrumento.conId('ISA-CO').cantidad(2)),
             Entonces(
@@ -88,7 +88,7 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
 
         for (const ejemplo of ejemplos) {
             it(Escenario(`una cantidad ${ejemplo.porque} da ${ejemplo.codigo}`, '@inversion'), async ({ actorCalled }) => {
-                await actorCalled('Camila').attemptsTo(
+                await actorCalled('Licho').attemptsTo(
                     Dado('que #actor tiene saldo', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
                     Cuando(`compra ${ejemplo.cantidad} ISA`, ComprarInstrumento.conId('ISA-CO').cantidad(ejemplo.cantidad)),
                     Entonces(
@@ -102,7 +102,7 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
     });
 
     it(Escenario('comprar un instrumento que no existe da 404', '@inversion'), async ({ actorCalled }) => {
-        await actorCalled('Camila').attemptsTo(
+        await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene saldo', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
             Cuando('compra un instrumento inexistente', ComprarInstrumento.conId('NOEXISTE-CO').cantidad(1)),
             Entonces('la API dice que no lo encuentra', LaApiRechaza.con('INSTRUMENT_NOT_FOUND')),
