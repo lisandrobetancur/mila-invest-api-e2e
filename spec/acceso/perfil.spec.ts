@@ -3,6 +3,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { Estado, Fila, Respuesta } from '../../src/screenplay/questions';
+import { HttpStatus } from '../../src/screenplay/support';
 import { ConsultarSuPerfil, CrearUsuarioDePrueba, LaApiRechaza } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Ver el propio perfil'), () => {
@@ -27,14 +28,17 @@ describe(Caracteristica('Ver el propio perfil'), () => {
 
     it(Escenario('sin token no hay perfil', '@acceso'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor pide su perfil sin token', ConsultarSuPerfil.sinToken()),
+            Cuando('#actor pide su perfil sin token', ConsultarSuPerfil.sinToken(HttpStatus.Unauthorized)),
             Entonces('la API pide autenticarse', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
         );
     });
 
     it(Escenario('con un token inválido tampoco', '@acceso'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor pide su perfil con un token inventado', ConsultarSuPerfil.conElToken('no.es-un.jwt')),
+            Cuando(
+                '#actor pide su perfil con un token inventado',
+                ConsultarSuPerfil.conElToken('no.es-un.jwt', HttpStatus.Unauthorized),
+            ),
             Entonces('la API rechaza el token', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
         );
     });

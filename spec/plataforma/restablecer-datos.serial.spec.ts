@@ -8,6 +8,8 @@ import {
     CrearUsuarioDePrueba,
     CuentaDemo,
     IniciarSesion,
+    RecordarLosTokens,
+    RecordarSuPerfil,
     RestablecerLosDatos,
     VerificarElLedger,
 } from '../../src/screenplay/tasks';
@@ -26,7 +28,9 @@ describe(Caracteristica('Restablecer los datos de prueba'), () => {
                 'la cuenta demo vuelve a estar, con sus posiciones sembradas',
                 IniciarSesion.conLaCuentaDemo(),
                 Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
+                RecordarLosTokens(),
                 ConsultarSuPerfil(),
+                RecordarSuPerfil(),
                 Ensure.that(Respuesta.campo('email'), equals(CuentaDemo.email)),
                 Ensure.that(Filas.dePosiciones(), equals([...CuentaDemo.posiciones])),
             ),

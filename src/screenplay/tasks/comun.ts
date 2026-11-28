@@ -6,7 +6,7 @@ import {
     InstrumentListSchema,
     LoginResponseSchema,
     OrderSchema,
-    type RegisterResponseSchema,
+    RegisterResponseSchema,
     type TestUserSchema,
     UserProfileSchema,
 } from '../../api/schemas';
@@ -73,7 +73,7 @@ type EsquemaDeSesion = typeof RegisterResponseSchema | typeof TestUserSchema;
  * o de un usuario de prueba (`POST /_testing/users`), que responden igual. La
  * contraseña no viene en la respuesta: es la que se envió.
  */
-export const RecordarLaSesion = (password: string, esquema: EsquemaDeSesion): Task => {
+export const RecordarLaSesion = (password: string, esquema: EsquemaDeSesion = RegisterResponseSchema): Task => {
     const sesion = () => TheResponseBody.parsedAs(esquema);
     return Task.where(
         the`#actor remembers their new session`,
