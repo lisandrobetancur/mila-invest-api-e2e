@@ -21,23 +21,6 @@ export const secretoDe = (valor: Answerable<string>) =>
     Question.about('un valor secreto', async (actor: AnswersQuestions) => new Secreto(await actor.answer(valor)));
 
 /**
- * Guarda el par de tokens de la última respuesta. `en` es dónde vienen:
- * en la raíz (`/auth/login`, `/auth/refresh`) o bajo `tokens` (`/auth/register`).
- */
-export const guardarLosTokens = (en: '' | 'tokens.' = ''): Activity[] => [
-    notas().set('accessToken', secretoDe(Respuesta.campo<string>(`${en}access_token`))),
-    notas().set('refreshToken', secretoDe(Respuesta.campo<string>(`${en}refresh_token`))),
-];
-
-/**
- * Agrupa en un solo paso del reporte las notas de la sesión del actor (id,
- * email, contraseña, tokens). Son notas en memoria, no peticiones: sin el
- * grupo, cada una sale como un paso suelto "#actor takes notes: …".
- */
-export const AnotarLaSesion = (...notasDeLaSesion: Activity[]): Task =>
-    Task.where('#actor anota su sesión', ...notasDeLaSesion);
-
-/**
  * Lo que toda tarea de API hace después de mandar su petición, en dos pasos
  * separados: primero el estado, después (si se pidió) el contenido.
  *
