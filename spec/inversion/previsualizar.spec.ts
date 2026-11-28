@@ -3,6 +3,7 @@ import { contain, Ensure, equals } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { Cantidad, Estado, Monto, Respuesta } from '../../src/screenplay/questions';
+import { HttpStatus } from '../../src/screenplay/support';
 import { CrearUsuarioDePrueba, LaApiRechaza, PrevisualizarLaOrden } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Previsualizar una orden'), () => {
@@ -30,7 +31,10 @@ describe(Caracteristica('Previsualizar una orden'), () => {
     it(Escenario('el preview ya avisa si no alcanza el saldo', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene apenas 1.000 COP', CrearUsuarioDePrueba.conSaldo('1000', 'COP')),
-            Cuando('previsualiza la compra de 1 ISA', PrevisualizarLaOrden.deCompra('ISA-CO').cantidad(1)),
+            Cuando(
+                'previsualiza la compra de 1 ISA',
+                PrevisualizarLaOrden.deCompra('ISA-CO').cantidad(1, HttpStatus.UnprocessableEntity),
+            ),
             Entonces(
                 'la API le avisa que no le alcanza',
                 LaApiRechaza.con('INSUFFICIENT_FUNDS').enElCampo('quantity', 'TOO_LARGE'),

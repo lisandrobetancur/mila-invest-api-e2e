@@ -9,12 +9,14 @@ import {
     CrearUsuarioDePrueba,
     Depositar,
     LaApiRechaza,
+    RecordarLaOrden,
 } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Ver la actividad'), () => {
     const conUnaCompraYUnDeposito = [
         CrearUsuarioDePrueba.conSaldo('8000000', 'COP'),
         ComprarInstrumento.conId('ISA-CO').cantidad(2),
+        RecordarLaOrden(),
         Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
         Depositar.monto('250000').en('COP'),
         Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
