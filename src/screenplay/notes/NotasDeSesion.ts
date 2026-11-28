@@ -1,12 +1,11 @@
 import { notes } from '@serenity-js/core';
-import type { z } from 'zod';
 
-import type { Esquemas } from '../contract/contract.generated';
+import type { Deposit, Order } from '../../api/schemas';
 import type { ResumenDelPortafolio } from '../questions/api/Portafolio';
 import type { Secreto } from './Secreto';
 
-export type Orden = z.output<(typeof Esquemas)['postOrders']>;
-export type Transaccion = z.output<(typeof Esquemas)['postAccountsByCurrencyDeposits']>;
+export type Orden = Order;
+export type Transaccion = Deposit;
 
 /**
  * Lo que un escenario lleva de un paso al siguiente. Las tareas escriben acá
