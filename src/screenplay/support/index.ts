@@ -1,0 +1,2 @@
+/** Soporte para tareas y specs: estados con nombre y expectativas propias. */
+export { HttpStatus, isSuccessful } from './HttpStatus';
