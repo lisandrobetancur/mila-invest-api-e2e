@@ -8,3 +8,4 @@
  */
 export * from './ApiErrorSchema';
 export * from './AuthSchemas';
+export * from './AccountSchemas';
