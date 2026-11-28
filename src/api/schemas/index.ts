@@ -12,3 +12,4 @@ export * from './AccountSchemas';
 export * from './OrderSchemas';
 export * from './MarketSchemas';
 export * from './PortfolioSchemas';
+export * from './PlatformSchemas';
