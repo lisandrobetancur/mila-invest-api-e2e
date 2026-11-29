@@ -9,8 +9,8 @@ preguntas y adaptadores. Ninguna tarea ni spec repite estos detalles.
 
 | Pregunta | Respuesta | Dónde vive |
 |---|---|---|
-| ¿Qué devuelve `POST /auth/login`? | `200 { access_token, refresh_token, token_type: "bearer", expires_in: 900 }`, en la raíz del cuerpo | `tasks/comun.ts` (`guardarLosTokens('')`) |
-| ¿Y `POST /auth/register` y `POST /_testing/users`? | `201 { user, tokens }`: el mismo par, bajo `tokens` | `guardarLosTokens('tokens.')` |
+| ¿Qué devuelve `POST /auth/login`? | `200 { access_token, refresh_token, token_type: "bearer", expires_in: 900 }`, en la raíz del cuerpo | `tasks/comun.ts` (`RecordarLosTokens`) |
+| ¿Y `POST /auth/register` y `POST /_testing/users`? | `201 { user, tokens }`: el mismo par, bajo `tokens` | `tasks/comun.ts` (`RecordarLaSesion`) |
 | ¿Cuánto dura el access? | 15 minutos (`expires_in: 900`, `JWT_ACCESS_TTL_SECONDS`) | `spec/acceso/iniciar-sesion.spec.ts` lo afirma |
 | ¿Cómo se manda? | `Authorization: Bearer <access_token>` | `interactions/Http.ts`, solo si el contrato marca la operación con `security` |
 | ¿Token ausente? | `401 AUTH_TOKEN_INVALID`, `detail: "Falta el access token"` | `questions/api/Errores.ts` |
