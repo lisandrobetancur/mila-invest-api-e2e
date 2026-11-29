@@ -13,7 +13,7 @@ import {
 import type { CodigoDeCampo, CodigoDeError } from '../contract/contract.generated';
 import { Secreto } from '../notes/Secreto';
 import { notas } from '../notes/NotasDeSesion';
-import { ErrorDeLaApi, EstadoDelCodigo, Portafolio, Respuesta, TheResponseBody, TheResponseStatus } from '../questions';
+import { ErrorDeLaApi, EstadoDelCodigo, Portafolio, TheResponseBody, TheResponseStatus } from '../questions';
 import type { ExpectedResponse } from '../support';
 
 /** Un valor de la respuesta envuelto en `Secreto`, para que no salga en el reporte. */
@@ -136,7 +136,7 @@ export class LaApiRechaza extends Task {
     override async performAs(actor: PerformsActivities): Promise<void> {
         await actor.attemptsTo(
             Ensure.that(ErrorDeLaApi.codigo(), equals(this.codigo)),
-            Ensure.that(Respuesta.estado(), equals(EstadoDelCodigo[this.codigo])),
+            Ensure.that(TheResponseStatus.was(), equals(EstadoDelCodigo[this.codigo])),
             Ensure.that(ErrorDeLaApi.tipoDeContenido(), equals('application/problem+json')),
             ...this.campos.map((campo) => Ensure.that(ErrorDeLaApi.camposConError(), contain(campo))),
         );

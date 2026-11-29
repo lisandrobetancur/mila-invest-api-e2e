@@ -2,9 +2,12 @@ import { Ensure, equals, isFalse } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { Cantidad, Estado, Existe, Fila, Filas, Monto, notas, Respuesta, Saldo } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import type { Order } from '../../src/api/schemas';
+import { Cantidad, Existe, Fila, Filas, Monto, notas, Saldo, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { CrearUsuarioDePrueba, LaApiRechaza, RecordarLaOrden, VenderInstrumento } from '../../src/screenplay/tasks';
+
+const orden = () => TheResponseBody.was<Order>();
 
 describe(Caracteristica('Vender acciones a mercado'), () => {
     const conCincoIsa = CrearUsuarioDePrueba.sinSaldo().yLaPosicion('ISA-CO', 5);
@@ -15,10 +18,8 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
             Cuando('vende 2', VenderInstrumento.conId('ISA-CO').cantidad(2), RecordarLaOrden()),
             Entonces(
                 'la venta queda ejecutada por el bruto menos la comisión',
-                Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
-                Ensure.that(Respuesta.campo('status'), equals('FILLED')),
-                Ensure.that(Respuesta.campo('side'), equals('SELL')),
-                Ensure.that(Monto.campo('total'), equals(Monto.resta(Monto.campo('gross'), Monto.campo('commission')))),
+                Ensure.that(orden(), hasFields({ status: 'FILLED', side: 'SELL' })),
+                Ensure.that(Monto.de(orden().total), equals(Monto.resta(orden().gross, orden().commission))),
             ),
             Y('le quedan 3 acciones en la base', Ensure.that(Fila.deLaPosicionEn('ISA-CO').quantity, equals('3'))),
             Y(
@@ -33,7 +34,7 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 5 acciones de ISA', conCincoIsa),
             Cuando('vende las 5', VenderInstrumento.conId('ISA-CO').cantidad(5)),
-            Entonces('la venta queda ejecutada', Ensure.that(Respuesta.campo('status'), equals('FILLED'))),
+            Entonces('la venta queda ejecutada', Ensure.that(orden(), hasFields({ status: 'FILLED' }))),
             Y('la posición ya no existe en la base', Ensure.that(Existe.laPosicionEn('ISA-CO'), isFalse())),
         );
     });

@@ -2,7 +2,8 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { afterEach, describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { Estado, notas, Respuesta } from '../../src/screenplay/questions';
+import type { DashboardSummary } from '../../src/api/schemas';
+import { notas, Respuesta, TheResponseBody } from '../../src/screenplay/questions';
 import {
     ConsultarElPortafolio,
     ConsultarElResumen,
@@ -29,17 +30,14 @@ describe(Caracteristica('Resumen del inicio'), () => {
                 '#actor tiene 2.000.000 COP, 3 ISA y 2 Credicorp',
                 CrearUsuarioDePrueba.conSaldo('2000000', 'COP').yLaPosicion('ISA-CO', 3).yLaPosicion('BAP-PE', 2),
             ),
-            Y(
-                'vio su portafolio',
-                ConsultarElPortafolio(),
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                RecordarElPortafolio(),
-            ),
+            Y('vio su portafolio', ConsultarElPortafolio(), RecordarElPortafolio()),
             Cuando('abre el resumen del inicio', ConsultarElResumen()),
             Entonces(
                 'los totales son los mismos del portafolio',
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                Ensure.that(Respuesta.campo('portfolio_summary'), equals(notas().get('resumenDelPortafolio'))),
+                Ensure.that(
+                    TheResponseBody.was<DashboardSummary>().portfolio_summary,
+                    equals(notas().get('resumenDelPortafolio')),
+                ),
             ),
             Y(
                 'muestra sus 5 movimientos más recientes',

@@ -2,35 +2,12 @@ import { Question, type QuestionAdapter } from '@serenity-js/core';
 import { LastResponse } from '@serenity-js/rest';
 
 /**
- * Los estados HTTP con nombre. Los specs nunca escriben un número: afirman
- * `equals(Estado.Creado)`.
+ * Preguntas sobre los **listados** de la última respuesta: cuántos elementos
+ * trae y qué valores tiene un campo en cada uno. Son transformaciones; para
+ * leer un campo se usa el cuerpo tipado (`TheResponseBody.was<T>()`), y para
+ * el estado, `TheResponseStatus.was()`.
  */
-export const Estado = {
-    Ok: 200,
-    Creado: 201,
-    SinContenido: 204,
-    NoAutorizado: 401,
-    NoEncontrado: 404,
-    Conflicto: 409,
-    NoProcesable: 422,
-} as const;
-
-/** Preguntas sobre la última respuesta. Se reevalúan en cada uso (la respuesta ya está en memoria). */
 export const Respuesta = {
-    estado: (): QuestionAdapter<number> => LastResponse.status(),
-
-    cuerpo: <T = unknown>(): QuestionAdapter<T> => LastResponse.body<T>(),
-
-    /**
-     * Un campo del cuerpo por su ruta con puntos: `'status'`,
-     * `'tokens.access_token'`, `'items.0.id'`. Falla si no existe.
-     */
-    campo: <T = unknown>(ruta: string): QuestionAdapter<T> =>
-        Question.about(`el campo ${ruta} de la respuesta`, async (actor) => {
-            const cuerpo: unknown = await actor.answer(LastResponse.body());
-            return leerCampo<T>(cuerpo, ruta);
-        }),
-
     /** Cuántos elementos trae un listado (`items` paginado o un arreglo plano). */
     cantidadDeElementos: (): QuestionAdapter<number> =>
         Question.about('la cantidad de elementos de la respuesta', async (actor) => elementosDe(await actor.answer(LastResponse.body())).length),
@@ -48,13 +25,6 @@ export const Respuesta = {
         Question.about(`los valores de ${campo} en el listado`, async (actor) =>
             elementosDe(await actor.answer(LastResponse.body())).map((elemento) => leerCampo<T>(elemento, campo)),
         ),
-
-    /** Un header de la última respuesta; vacío si no vino. */
-    header: (nombre: string): QuestionAdapter<string> =>
-        Question.about(`el header ${nombre}`, async (actor) => {
-            const valor: unknown = (await actor.answer(LastResponse.headers()))[nombre.toLowerCase()];
-            return Array.isArray(valor) ? valor.join('; ') : typeof valor === 'string' ? valor : '';
-        }),
 };
 
 export function leerCampo<T>(raiz: unknown, ruta: string): T {

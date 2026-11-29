@@ -1,9 +1,16 @@
 import { Ensure, equals } from '@serenity-js/assertions';
+import { List, type QuestionAdapter } from '@serenity-js/core';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { Estado, Filas, Monto, Portafolio, Respuesta } from '../../src/screenplay/questions';
+import type { Portfolio } from '../../src/api/schemas';
+import { Filas, Monto, Portafolio, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields } from '../../src/screenplay/support';
 import { ConsultarElPortafolio, CrearUsuarioDePrueba } from '../../src/screenplay/tasks';
+
+const portafolio = () => TheResponseBody.was<Portfolio>();
+const laPrimeraFila = (): QuestionAdapter<Portfolio['allocation'][number]> =>
+    List.of<Portfolio['allocation'][number]>(portafolio().allocation).first();
 
 describe(Caracteristica('Ver el portafolio'), () => {
     it(Escenario('el portafolio muestra posiciones, efectivo y totales coherentes', '@smoke', '@seguimiento'), async ({ actorCalled }) => {
@@ -15,14 +22,16 @@ describe(Caracteristica('Ver el portafolio'), () => {
             Cuando('consulta su portafolio', ConsultarElPortafolio()),
             Entonces(
                 've sus dos posiciones y su efectivo en pesos colombianos',
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                Ensure.that(Respuesta.campo('base_currency'), equals('COP')),
+                Ensure.that(portafolio(), hasFields({ base_currency: 'COP' })),
                 Ensure.that(Portafolio.posiciones(), equals(['ECOPETROL-CO:10', 'WALMEX-MX:5'])),
-                Ensure.that(Monto.campo('cash_value'), equals('1000000.00')),
+                Ensure.that(Monto.de(portafolio().cash_value), equals('1000000.00')),
             ),
             Y(
                 'el total es el efectivo más lo invertido',
-                Ensure.that(Monto.campo('total_value'), equals(Monto.suma(Monto.campo('cash_value'), Monto.campo('invested_value')))),
+                Ensure.that(
+                    Monto.de(portafolio().total_value),
+                    equals(Monto.suma(portafolio().cash_value, portafolio().invested_value)),
+                ),
             ),
             Y(
                 'el valor de cada posición es su cantidad por el último precio',
@@ -37,8 +46,8 @@ describe(Caracteristica('Ver el portafolio'), () => {
             ),
             Y(
                 'la distribución arranca por el efectivo',
-                Ensure.that(Respuesta.campo('allocation.0.type'), equals('CASH')),
-                Ensure.that(Monto.campo('allocation.0.value'), equals('1000000.00')),
+                Ensure.that(laPrimeraFila(), hasFields({ type: 'CASH' })),
+                Ensure.that(Monto.de(laPrimeraFila().value), equals('1000000.00')),
             ),
             Y('las posiciones son las mismas que hay en la base', Ensure.that(Portafolio.posiciones(), equals(Filas.dePosiciones()))),
         );
@@ -50,9 +59,9 @@ describe(Caracteristica('Ver el portafolio'), () => {
             Cuando('consulta su portafolio', ConsultarElPortafolio()),
             Entonces(
                 'no tiene posiciones ni valor, en soles',
-                Ensure.that(Respuesta.campo('base_currency'), equals('PEN')),
+                Ensure.that(portafolio(), hasFields({ base_currency: 'PEN' })),
                 Ensure.that(Portafolio.posiciones(), equals([])),
-                Ensure.that(Monto.campo('total_value'), equals('0.00')),
+                Ensure.that(Monto.de(portafolio().total_value), equals('0.00')),
             ),
         );
     });

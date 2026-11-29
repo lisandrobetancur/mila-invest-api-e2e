@@ -2,8 +2,9 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import { Cantidad, Estado, Monto, Respuesta, Saldo } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import type { Deposit } from '../../src/api/schemas';
+import { Cantidad, Monto, Saldo, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { ConsultarLosSaldos, CrearUsuarioDePrueba, Depositar, LaApiRechaza } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Depositar dinero virtual'), () => {
@@ -13,10 +14,8 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
             Cuando('deposita 1.500.000,50 COP', Depositar.monto('1500000.50').en('COP')),
             Entonces(
                 'la API registra el depósito',
-                Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
-                Ensure.that(Respuesta.campo('type'), equals('DEPOSIT')),
-                Ensure.that(Respuesta.campo('currency'), equals('COP')),
-                Ensure.that(Monto.campo('amount'), equals('1500000.50')),
+                Ensure.that(TheResponseBody.was<Deposit>(), hasFields({ type: 'DEPOSIT', currency: 'COP' })),
+                Ensure.that(Monto.de(TheResponseBody.was<Deposit>().amount), equals('1500000.50')),
             ),
             Y(
                 'su saldo disponible lo refleja en la API',
@@ -37,7 +36,7 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
             Cuando('deposita el máximo permitido menos un centavo', Depositar.monto('99999999.99').en('COP')),
             Entonces(
                 'la API devuelve el monto exacto, sin redondear',
-                Ensure.that(Respuesta.campo('amount'), equals('99999999.99')),
+                Ensure.that(TheResponseBody.was<Deposit>(), hasFields({ amount: '99999999.99' })),
             ),
             Y('la base guarda el mismo valor', Ensure.that(Saldo.enLaBase('COP'), equals('99999999.99'))),
         );

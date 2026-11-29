@@ -1,8 +1,6 @@
-import { Ensure, equals } from '@serenity-js/assertions';
-
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario } from '../../src/gherkin/gherkin';
-import { Estado, notas, Respuesta } from '../../src/screenplay/questions';
+import { notas } from '../../src/screenplay/questions';
 import { HttpStatus } from '../../src/screenplay/support';
 import { ComprarInstrumento, ConsultarLaOrden, CrearUsuarioDePrueba, LaApiRechaza, RecordarLaOrden } from '../../src/screenplay/tasks';
 
@@ -15,7 +13,7 @@ describe(Caracteristica('Cada usuario ve solo lo suyo'), () => {
                 ComprarInstrumento.conId('ISA-CO').cantidad(1),
                 RecordarLaOrden(),
             ),
-            Entonces('la orden es suya', ConsultarLaOrden.ultima(), Ensure.that(Respuesta.estado(), equals(Estado.Ok))),
+            Entonces('la orden es suya', ConsultarLaOrden.ultima()),
         );
         const ordenDeLicho = await actorCalled('Licho').answer(notas().get('ultimaOrden').id);
 

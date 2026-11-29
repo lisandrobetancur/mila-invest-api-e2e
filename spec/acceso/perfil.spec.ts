@@ -2,8 +2,9 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { Estado, Fila, Respuesta } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import type { UserProfile } from '../../src/api/schemas';
+import { Fila, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { ConsultarSuPerfil, CrearUsuarioDePrueba, LaApiRechaza } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Ver el propio perfil'), () => {
@@ -13,15 +14,13 @@ describe(Caracteristica('Ver el propio perfil'), () => {
             Cuando('consulta su perfil', ConsultarSuPerfil()),
             Entonces(
                 've sus datos',
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                Ensure.that(Respuesta.campo('country'), equals('MX')),
-                Ensure.that(Respuesta.campo('base_currency'), equals('MXN')),
+                Ensure.that(TheResponseBody.was<UserProfile>(), hasFields({ country: 'MX', base_currency: 'MXN' })),
             ),
             Y(
                 'coinciden con su fila en la base',
-                Ensure.that(Respuesta.campo('id'), equals(Fila.delUsuario().id)),
-                Ensure.that(Respuesta.campo('email'), equals(Fila.delUsuario().email)),
-                Ensure.that(Respuesta.campo('document_last4'), equals(Fila.delUsuario().document_last4)),
+                Ensure.that(TheResponseBody.was<UserProfile>().id, equals(Fila.delUsuario().id)),
+                Ensure.that(TheResponseBody.was<UserProfile>().email, equals(Fila.delUsuario().email)),
+                Ensure.that(TheResponseBody.was<UserProfile>().document_last4, equals(Fila.delUsuario().document_last4)),
             ),
         );
     });

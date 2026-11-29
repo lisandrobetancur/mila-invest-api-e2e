@@ -1,8 +1,10 @@
-import { Ensure, equals, isTrue } from '@serenity-js/assertions';
+import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { Cantidad, Estado, Filas, notas, Respuesta } from '../../src/screenplay/questions';
+import type { LedgerCheck, UserProfile } from '../../src/api/schemas';
+import { Cantidad, Filas, notas, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields } from '../../src/screenplay/support';
 import {
     ConsultarSuPerfil,
     CrearUsuarioDePrueba,
@@ -27,14 +29,17 @@ describe(Caracteristica('Restablecer los datos de prueba'), () => {
             Y(
                 'la cuenta demo vuelve a estar, con sus posiciones sembradas',
                 IniciarSesion.conLaCuentaDemo(),
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
                 RecordarLosTokens(),
                 ConsultarSuPerfil(),
                 RecordarSuPerfil(),
-                Ensure.that(Respuesta.campo('email'), equals(CuentaDemo.email)),
+                Ensure.that(TheResponseBody.was<UserProfile>(), hasFields({ email: CuentaDemo.email })),
                 Ensure.that(Filas.dePosiciones(), equals([...CuentaDemo.posiciones])),
             ),
-            Y('el ledger cuadra', VerificarElLedger(), Ensure.that(Respuesta.campo<boolean>('balanced'), isTrue())),
+            Y(
+                'el ledger cuadra',
+                VerificarElLedger(),
+                Ensure.that(TheResponseBody.was<LedgerCheck>(), hasFields({ balanced: true })),
+            ),
         );
     });
 });
