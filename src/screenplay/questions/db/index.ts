@@ -122,29 +122,78 @@ const contar = async (actor: Actor, sql: string, params: readonly unknown[]): Pr
 
 // ---------- preguntas ----------
 
+// Cada búsqueda devuelve las filas tal cual; `Fila` exige que haya una y `FilaOpcional` admite que no.
+
+const filasDelUsuario = async (actor: Actor): Promise<{ filas: FilaDeUsuario[]; que: string }> => {
+    const id = await usuarioDelActor(actor);
+    return { filas: await consultar<FilaDeUsuario>(actor, Sql.usuarioPorId, [id]), que: `users.id = ${id}` };
+};
+
+const filasDeLaUltimaOrden = async (actor: Actor): Promise<{ filas: FilaDeOrden[]; que: string }> => {
+    const orden = await actor.answer(notas().get('ultimaOrden'));
+    return {
+        filas: await consultar<FilaDeOrden>(actor, Sql.ordenPorId, [orden.id, await usuarioDelActor(actor)]),
+        que: `orders.id = ${orden.id}`,
+    };
+};
+
+const filasDeLaPosicion = async (
+    actor: Actor,
+    instrumento: Answerable<string>,
+): Promise<{ filas: FilaDePosicion[]; que: string }> => {
+    const id = await actor.answer(instrumento);
+    return {
+        filas: await consultar<FilaDePosicion>(actor, Sql.posicion, [await usuarioDelActor(actor), id]),
+        que: `positions de ${id}`,
+    };
+};
+
+/**
+ * Una fila que **tiene que estar**, para leerle un campo
+ * (`Fila.delUsuario().email`). Si falta, lo dice con un error claro.
+ */
 export const Fila = {
     /** La fila del usuario del actor en `users`. */
     delUsuario: (): QuestionAdapter<FilaDeUsuario> =>
         Question.about('la fila de #actor en users', async (actor) => {
-            const id = await usuarioDelActor(actor);
-            return laUnica(await consultar<FilaDeUsuario>(actor, Sql.usuarioPorId, [id]), `users.id = ${id}`);
+            const { filas, que } = await filasDelUsuario(actor);
+            return laUnica(filas, que);
         }),
 
     /** La fila de la última orden que la API le aceptó al actor. */
     deLaUltimaOrden: (): QuestionAdapter<FilaDeOrden> =>
         Question.about('la fila de la última orden en orders', async (actor) => {
-            const orden = await actor.answer(notas().get('ultimaOrden'));
-            const filas = await consultar<FilaDeOrden>(actor, Sql.ordenPorId, [orden.id, await usuarioDelActor(actor)]);
-            return laUnica(filas, `orders.id = ${orden.id}`);
+            const { filas, que } = await filasDeLaUltimaOrden(actor);
+            return laUnica(filas, que);
         }),
 
     /** La posición del actor en un instrumento. */
     deLaPosicionEn: (instrumento: Answerable<string>): QuestionAdapter<FilaDePosicion> =>
         Question.about('la fila de la posición en positions', async (actor) => {
-            const id = await actor.answer(instrumento);
-            const filas = await consultar<FilaDePosicion>(actor, Sql.posicion, [await usuarioDelActor(actor), id]);
-            return laUnica(filas, `positions de ${id}`);
+            const { filas, que } = await filasDeLaPosicion(actor, instrumento);
+            return laUnica(filas, que);
         }),
+};
+
+/**
+ * La misma fila, o `null` si no está. No falla: es lo que usan las tareas
+ * `Verificar…EnLaBase`, que afirman con `isPresent()` y con su `expectedRecord`.
+ */
+export const FilaOpcional = {
+    delUsuario: (): QuestionAdapter<FilaDeUsuario | null> =>
+        Question.about<FilaDeUsuario | null>('the user of #actor in the database', async (actor) =>
+            (await filasDelUsuario(actor)).filas[0] ?? null,
+        ),
+
+    deLaUltimaOrden: (): QuestionAdapter<FilaDeOrden | null> =>
+        Question.about<FilaDeOrden | null>('the last order of #actor in the database', async (actor) =>
+            (await filasDeLaUltimaOrden(actor)).filas[0] ?? null,
+        ),
+
+    deLaPosicionEn: (instrumento: Answerable<string>): QuestionAdapter<FilaDePosicion | null> =>
+        Question.about<FilaDePosicion | null>('the position of #actor in the database', async (actor) =>
+            (await filasDeLaPosicion(actor, instrumento)).filas[0] ?? null,
+        ),
 };
 
 export const Filas = {
