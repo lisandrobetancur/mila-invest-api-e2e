@@ -9,3 +9,6 @@ import type { Expectation } from '@serenity-js/core';
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ExpectedResponse = Expectation<any>;
+
+/** Lo mismo para una fila de la base: el `expectedRecord` de las tareas `Verificar…EnLaBase`. */
+export type ExpectedRecord = ExpectedResponse;
