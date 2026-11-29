@@ -1,12 +1,13 @@
-import { Ensure, equals, isTrue } from '@serenity-js/assertions';
+import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
 import type { Order } from '../../src/api/schemas';
 import {
     Cantidad,
-    Existe,
     Fila,
+    type FilaDeOrden,
+    type FilaDePosicion,
     Filas,
     Monto,
     notas,
@@ -22,6 +23,8 @@ import {
     CrearUsuarioDePrueba,
     LaApiRechaza,
     RecordarLaOrden,
+    VerificarLaOrdenEnLaBase,
+    VerificarLaPosicionEnLaBase,
 } from '../../src/screenplay/tasks';
 
 const orden = () => TheResponseBody.was<Order>();
@@ -39,8 +42,7 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
             Y(
                 'la orden quedó registrada en la base',
                 Ensure.that(Cantidad.deOrdenes(), equals(1)),
-                Ensure.that(Fila.deLaUltimaOrden().status, equals('FILLED')),
-                Ensure.that(Fila.deLaUltimaOrden().quantity, equals('2')),
+                VerificarLaOrdenEnLaBase(hasFields<FilaDeOrden>({ status: 'FILLED', quantity: '2' })),
                 Ensure.that(Monto.de(Fila.deLaUltimaOrden().total), equals(Monto.de(notas().get('ultimaOrden').total))),
             ),
             Y(
@@ -52,8 +54,7 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
                 'la posición aparece en su portafolio y en la base',
                 ConsultarElPortafolio(),
                 Ensure.that(Portafolio.posicionEn('ISA-CO').quantity, equals(2)),
-                Ensure.that(Existe.laPosicionEn('ISA-CO'), isTrue()),
-                Ensure.that(Fila.deLaPosicionEn('ISA-CO').quantity, equals('2')),
+                VerificarLaPosicionEnLaBase('ISA-CO', hasFields<FilaDePosicion>({ quantity: '2' })),
             ),
             Y(
                 'el saldo bajó por el total, comisión incluida, según la API y según la base',

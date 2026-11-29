@@ -3,9 +3,24 @@ import { Ensure, equals, isFalse } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import type { Order } from '../../src/api/schemas';
-import { Cantidad, Existe, Fila, Filas, Monto, notas, Saldo, TheResponseBody } from '../../src/screenplay/questions';
+import {
+    Cantidad,
+    Existe,
+    type FilaDePosicion,
+    Filas,
+    Monto,
+    notas,
+    Saldo,
+    TheResponseBody,
+} from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
-import { CrearUsuarioDePrueba, LaApiRechaza, RecordarLaOrden, VenderInstrumento } from '../../src/screenplay/tasks';
+import {
+    CrearUsuarioDePrueba,
+    LaApiRechaza,
+    RecordarLaOrden,
+    VenderInstrumento,
+    VerificarLaPosicionEnLaBase,
+} from '../../src/screenplay/tasks';
 
 const orden = () => TheResponseBody.was<Order>();
 
@@ -21,7 +36,10 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
                 Ensure.that(orden(), hasFields({ status: 'FILLED', side: 'SELL' })),
                 Ensure.that(Monto.de(orden().total), equals(Monto.resta(orden().gross, orden().commission))),
             ),
-            Y('le quedan 3 acciones en la base', Ensure.that(Fila.deLaPosicionEn('ISA-CO').quantity, equals('3'))),
+            Y(
+                'le quedan 3 acciones en la base',
+                VerificarLaPosicionEnLaBase('ISA-CO', hasFields<FilaDePosicion>({ quantity: '3' })),
+            ),
             Y(
                 'el neto entró a su cuenta, con una transacción de venta y otra de comisión',
                 Ensure.that(Saldo.enLaBase('COP'), equals(Monto.de(notas().get('ultimaOrden').total))),
@@ -50,7 +68,7 @@ describe(Caracteristica('Vender acciones a mercado'), () => {
             Y(
                 'no hay ninguna venta en la base y la posición sigue entera',
                 Ensure.that(Cantidad.deOrdenes('SELL'), equals(0)),
-                Ensure.that(Fila.deLaPosicionEn('ISA-CO').quantity, equals('5')),
+                VerificarLaPosicionEnLaBase('ISA-CO', hasFields<FilaDePosicion>({ quantity: '5' })),
             ),
         );
     });
