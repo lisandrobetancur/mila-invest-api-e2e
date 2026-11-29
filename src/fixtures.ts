@@ -5,8 +5,8 @@
  *
  * - `databases`: un cliente por base y por worker, cerrado en el teardown.
  * - `axios`: `baseURL` de `env.ts`, JSON lossless (los montos conservan todos
- *   sus dígitos) y `validateStatus: () => true` (los estados los afirman las
- *   tareas y las preguntas, no axios).
+ *   sus dígitos) y `validateStatus: () => true` (los estados los verifican las
+ *   tareas, no axios).
  * - `actors`: un cast **solo de API**. El de Serenity/JS le da a cada actor
  *   `BrowseTheWebWithPlaywright`, que abre una página por test.
  * - `browser`: un sustituto. Serenity/JS pide el navegador del worker solo para
