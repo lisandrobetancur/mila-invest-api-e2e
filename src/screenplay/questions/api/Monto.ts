@@ -3,7 +3,6 @@ import { LastResponse } from '@serenity-js/rest';
 import Decimal from 'decimal.js';
 
 import type { Account } from '../../../api/schemas';
-import { Respuesta } from './Respuesta';
 
 /** Un monto tal como llega de la API (string decimal) o de la base (`NUMERIC` como texto). */
 export type ValorDeMonto = string | number | Decimal;
@@ -27,17 +26,13 @@ const resolver = async (actor: AnswersQuestions, valor: Answerable<ValorDeMonto>
  * comparan con `equals` sin que la representación importe:
  *
  * ```ts
- * Ensure.that(Monto.campo('total'), equals('41098.36'))
+ * Ensure.that(Monto.de(TheResponseBody.was<Order>().total), equals('41098.36'))
  * Ensure.that(Saldo.enLaBase('COP'), equals(Monto.resta('8000000', notas().get('ultimaOrden').total)))
  * ```
  */
 export const Monto = {
     de: (valor: Answerable<ValorDeMonto>): QuestionAdapter<string> =>
         Question.about('el monto', async (actor) => canonico(await resolver(actor, valor))),
-
-    /** Un campo monetario de la última respuesta. */
-    campo: (ruta: string): QuestionAdapter<string> =>
-        Question.about(`el monto ${ruta}`, async (actor) => canonico(await actor.answer(Respuesta.campo<string>(ruta)))),
 
     suma: (...valores: Answerable<ValorDeMonto>[]): QuestionAdapter<string> =>
         Question.about('la suma de los montos', async (actor) => {
