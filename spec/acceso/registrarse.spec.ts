@@ -3,9 +3,15 @@ import { Ensure, equals, includes, not, startsWith } from '@serenity-js/assertio
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Pero, Y } from '../../src/gherkin/gherkin';
 import type { RegisterResponse } from '../../src/api/schemas';
-import { Cantidad, Fila, TheResponseBody } from '../../src/screenplay/questions';
+import { Cantidad, Fila, type FilaDeUsuario, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
-import { LaApiRechaza, RecordarLaSesion, Registrarse, UsuarioNuevo } from '../../src/screenplay/tasks';
+import {
+    LaApiRechaza,
+    RecordarLaSesion,
+    Registrarse,
+    UsuarioNuevo,
+    VerificarElUsuarioEnLaBase,
+} from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Crear una cuenta'), () => {
     it(Escenario('un registro válido crea el usuario con la contraseña hasheada', '@smoke', '@acceso'), async ({ actorCalled }) => {
@@ -22,12 +28,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
                     }),
                 ),
             ),
-            Y(
-                'el usuario quedó en la base',
-                Ensure.that(Fila.delUsuario().email, equals(datos.email)),
-                Ensure.that(Fila.delUsuario().full_name, equals(datos.full_name)),
-                Ensure.that(Fila.delUsuario().document_last4, equals(datos.document_number.slice(-4))),
-            ),
+            Y('el usuario quedó en la base', VerificarElUsuarioEnLaBase(datos)),
             Pero(
                 'su contraseña está hasheada con argon2id, nunca en claro',
                 Ensure.that(Fila.delUsuario().password_hash, startsWith('$argon2id$')),
@@ -56,7 +57,10 @@ describe(Caracteristica('Crear una cuenta'), () => {
                             hasFields({ user: { base_currency: ejemplo.moneda, document_type: ejemplo.documento } }),
                         ),
                     ),
-                    Y('así quedó en la base', Ensure.that(Fila.delUsuario().base_currency, equals(ejemplo.moneda))),
+                    Y(
+                        'así quedó en la base',
+                        VerificarElUsuarioEnLaBase(datos, hasFields<FilaDeUsuario>({ base_currency: ejemplo.moneda })),
+                    ),
                 );
             });
         }
