@@ -45,24 +45,6 @@ No hace falta instalar navegadores: la suite no abre ninguno.
 Si la API no responde, la corrida se corta antes de empezar con un mensaje
 que dice cómo levantarla.
 
-### Mientras exista la prueba que falla a propósito
-
-`spec/plataforma/falla-intencional.spec.ts` falla siempre: está para mostrar
-cómo se ve un fallo en el reporte. Con ella, `npm test` termina en rojo y
-**no corre el proyecto serial**, porque `api-serial` depende de `api` y
-Playwright lo salta si `api` tuvo un fallo. `--grep-invert` solo no alcanza:
-el proyecto del que se depende corre completo, sin filtros.
-
-Para verificar la suite entera, los dos proyectos por separado:
-
-```bash
-npx playwright test --project=api --grep-invert @falla-intencional
-```
-
-```bash
-npm run test:serial
-```
-
 ### Configuración
 
 Todo tiene default; un `.env` (ver `.env.example`) lo pisa.
