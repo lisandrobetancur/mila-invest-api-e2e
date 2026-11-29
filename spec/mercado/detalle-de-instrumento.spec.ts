@@ -1,9 +1,10 @@
-import { Ensure, equals } from '@serenity-js/assertions';
+import { Ensure } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario } from '../../src/gherkin/gherkin';
-import { Estado, Respuesta } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import type { InstrumentDetail } from '../../src/api/schemas';
+import { TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { CrearUsuarioDePrueba, LaApiRechaza, VerElInstrumento } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Detalle de un instrumento'), () => {
@@ -15,11 +16,10 @@ describe(Caracteristica('Detalle de un instrumento'), () => {
             Cuando('abre el detalle de ISA', VerElInstrumento.conId('ISA-CO')),
             Entonces(
                 've la ficha de ISA en pesos colombianos',
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                Ensure.that(Respuesta.campo('ticker'), equals('ISA')),
-                Ensure.that(Respuesta.campo('country'), equals('CO')),
-                Ensure.that(Respuesta.campo('type'), equals('STOCK')),
-                Ensure.that(Respuesta.campo('currency'), equals('COP')),
+                Ensure.that(
+                    TheResponseBody.was<InstrumentDetail>(),
+                    hasFields({ ticker: 'ISA', country: 'CO', type: 'STOCK', currency: 'COP' }),
+                ),
             ),
         );
     });

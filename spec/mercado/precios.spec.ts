@@ -1,9 +1,10 @@
-import { Ensure, equals, isGreaterThan, isLessThan } from '@serenity-js/assertions';
+import { Ensure, isGreaterThan, isLessThan } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario } from '../../src/gherkin/gherkin';
-import { Estado, Respuesta } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import type { PriceHistory } from '../../src/api/schemas';
+import { Respuesta, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { CrearUsuarioDePrueba, LaApiRechaza, VerLosPrecios } from '../../src/screenplay/tasks';
 
 describe(Caracteristica('Serie de precios'), () => {
@@ -19,9 +20,7 @@ describe(Caracteristica('Serie de precios'), () => {
                     Cuando(`pide los precios de WALMEX en ${rango}`, VerLosPrecios.de('WALMEX-MX').enElRango(rango)),
                     Entonces(
                         'recibe una serie no vacía de como mucho 400 puntos, en pesos mexicanos',
-                        Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                        Ensure.that(Respuesta.campo('range'), equals(rango)),
-                        Ensure.that(Respuesta.campo('currency'), equals('MXN')),
+                        Ensure.that(TheResponseBody.was<PriceHistory>(), hasFields({ range: rango, currency: 'MXN' })),
                         Ensure.that(Respuesta.cantidadEn('points'), isGreaterThan(0)),
                         Ensure.that(Respuesta.cantidadEn('points'), isLessThan(401)),
                     ),

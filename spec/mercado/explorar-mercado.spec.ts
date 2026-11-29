@@ -2,8 +2,9 @@ import { containItemsWhereEachItem, Ensure, equals, not } from '@serenity-js/ass
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import { Estado, Respuesta } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import type { InstrumentList } from '../../src/api/schemas';
+import { Respuesta, TheResponseBody, TheResponseStatus } from '../../src/screenplay/questions';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
     CrearUsuarioDePrueba,
     ExplorarElMercado,
@@ -16,6 +17,8 @@ import {
  * El catálogo es el del seed (13 instrumentos, ordenados por país y ticker) y
  * ningún escenario lo modifica: listarlo es determinístico.
  */
+const pagina = () => TheResponseBody.was<InstrumentList>();
+
 describe(Caracteristica('Explorar el mercado'), () => {
     const conSesion = CrearUsuarioDePrueba.sinSaldo();
 
@@ -33,9 +36,8 @@ describe(Caracteristica('Explorar el mercado'), () => {
                     Cuando(`filtra el mercado por ${ejemplo.pais}`, ExplorarElMercado.con({ country: ejemplo.pais })),
                     Entonces(
                         `ve solo los ${ejemplo.cantidad} instrumentos de ${ejemplo.pais}`,
-                        Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
                         Ensure.that(Respuesta.cantidadDeElementos(), equals(ejemplo.cantidad)),
-                        Ensure.that(Respuesta.valoresDe<string>('country'), containItemsWhereEachItem(equals(ejemplo.pais))),
+                        Ensure.that(pagina().items, containItemsWhereEachItem(hasFields({ country: ejemplo.pais }))),
                     ),
                 );
             });
@@ -49,7 +51,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
             Entonces(
                 'encuentra solo ICOLCAP',
                 Ensure.that(Respuesta.valoresDe('id'), equals(['ICOLCAP-CO'])),
-                Ensure.that(Respuesta.campo('next_cursor'), equals(null)),
+                Ensure.that(pagina(), hasFields({ next_cursor: null })),
             ),
         );
     });
@@ -72,7 +74,10 @@ describe(Caracteristica('Explorar el mercado'), () => {
                     Respuesta.valoresDe('id'),
                     equals(['ECOPETROL-CO', 'GEB-CO', 'ICOLCAP-CO', 'ISA-CO', 'PFBCOLOM-CO']),
                 ),
-                Ensure.that(Respuesta.campo('next_cursor'), not(equals(null))),
+                Ensure.that(
+                    pagina().as((unaPagina) => unaPagina.next_cursor),
+                    not(equals(null)),
+                ),
             ),
             Cuando('pide la página siguiente', VerLaSiguientePagina(5), RecordarLaSiguientePagina()),
             Entonces(
@@ -83,7 +88,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
             Entonces(
                 'quedan tres y no hay más páginas',
                 Ensure.that(Respuesta.valoresDe('id'), equals(['BVN-PE', 'FERREYC1-PE', 'SCCO-PE'])),
-                Ensure.that(Respuesta.campo('next_cursor'), equals(null)),
+                Ensure.that(pagina(), hasFields({ next_cursor: null })),
             ),
         );
     });
@@ -100,7 +105,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
         await actorCalled('Licho').attemptsTo(
             Cuando('#actor explora el mercado sin haber iniciado sesión', ExplorarElMercado.todo(HttpStatus.Unauthorized)),
             Entonces('la API pide autenticarse', LaApiRechaza.con('AUTH_TOKEN_INVALID')),
-            Y('no recibe instrumentos', Ensure.that(Respuesta.estado(), equals(Estado.NoAutorizado))),
+            Y('no recibe instrumentos', Ensure.that(TheResponseStatus.was(), equals(HttpStatus.Unauthorized))),
         );
     });
 });
