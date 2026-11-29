@@ -2,8 +2,9 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { Cantidad, Estado, notas, Respuesta } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import type { LoginResponse, UserProfile } from '../../src/api/schemas';
+import { Cantidad, notas, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
     ConsultarSuPerfil,
     CrearUsuarioDePrueba,
@@ -20,16 +21,13 @@ describe(Caracteristica('Iniciar sesión'), () => {
             Cuando('inicia sesión con su correo y su contraseña', IniciarSesion.conSusCredenciales(), RecordarLosTokens()),
             Entonces(
                 'la API le da un access token de 15 minutos y un refresh token',
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                Ensure.that(Respuesta.campo('token_type'), equals('bearer')),
-                Ensure.that(Respuesta.campo('expires_in'), equals(15 * 60)),
+                Ensure.that(TheResponseBody.was<LoginResponse>(), hasFields({ token_type: 'bearer', expires_in: 15 * 60 })),
             ),
             Y('la sesión nueva quedó en la base', Ensure.that(Cantidad.deSesionesActivas(), equals(2))),
             Y(
                 'con ese token puede ver su perfil',
                 ConsultarSuPerfil(),
-                Ensure.that(Respuesta.estado(), equals(Estado.Ok)),
-                Ensure.that(Respuesta.campo('email'), equals(notas().get('email'))),
+                Ensure.that(TheResponseBody.was<UserProfile>().email, equals(notas().get('email'))),
             ),
         );
     });
