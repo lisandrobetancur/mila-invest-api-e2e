@@ -12,9 +12,16 @@ import { ComprarInstrumento, CrearUsuarioDePrueba } from '../../src/screenplay/t
  * reporte de Serenity/JS (el paso, el valor esperado y el recibido).
  *
  * La compra sale bien; lo que está mal es la expectativa: la comisión mínima
- * en Colombia es COP 5.000, no 4.999. Se excluye con
- * `npx playwright test --grep-invert @falla-intencional`, y se borra este
- * archivo cuando ya no haga falta.
+ * en Colombia es COP 5.000, no 4.999.
+ *
+ * Mientras exista, `npm test` termina en rojo y no corre el proyecto serial,
+ * que depende de este. Para excluirla hay que correr los proyectos por
+ * separado (ver el README):
+ *
+ *     npx playwright test --project=api --grep-invert @falla-intencional
+ *     npm run test:serial
+ *
+ * Se borra este archivo cuando ya no haga falta.
  */
 describe(Caracteristica('Demostración de un fallo'), () => {
     it(Escenario('la comisión mínima no es la que esperamos', '@falla-intencional'), async ({ actorCalled }) => {

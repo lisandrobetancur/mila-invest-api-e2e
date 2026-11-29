@@ -45,6 +45,24 @@ No hace falta instalar navegadores: la suite no abre ninguno.
 Si la API no responde, la corrida se corta antes de empezar con un mensaje
 que dice cómo levantarla.
 
+### Mientras exista la prueba que falla a propósito
+
+`spec/plataforma/falla-intencional.spec.ts` falla siempre: está para mostrar
+cómo se ve un fallo en el reporte. Con ella, `npm test` termina en rojo y
+**no corre el proyecto serial**, porque `api-serial` depende de `api` y
+Playwright lo salta si `api` tuvo un fallo. `--grep-invert` solo no alcanza:
+el proyecto del que se depende corre completo, sin filtros.
+
+Para verificar la suite entera, los dos proyectos por separado:
+
+```bash
+npx playwright test --project=api --grep-invert @falla-intencional
+```
+
+```bash
+npm run test:serial
+```
+
 ### Configuración
 
 Todo tiene default; un `.env` (ver `.env.example`) lo pisa.
@@ -56,6 +74,110 @@ Todo tiene default; un `.env` (ver `.env.example`) lo pisa.
 | `MILA_API_PATH` | `../mila-invest-api` |
 | `WORKERS` | lo decide Playwright |
 | `REPORT_HISTORY` | `5` |
+
+## Estructura de capas
+
+```
+spec  →  tasks  →  interactions / questions  →  api/schemas  →  contract / database
+```
+
+| Capa | Dónde | Qué hace |
+|---|---|---|
+| **spec** | `spec/<capacidad>/` | los escenarios, en Gherkin: `Dado` / `Cuando` / `Entonces` |
+| **tasks** | `src/screenplay/tasks/` | mandan una petición y verifican su estado y su contenido; las `Recordar…` guardan notas y las `Verificar…EnLaBase` miran la base |
+| **interactions** | `src/screenplay/interactions/Http.ts` | el protocolo: ruta, token, `Idempotency-Key` y validación del contrato en cada llamada |
+| **questions** | `src/screenplay/questions/` | solo devuelven valores: `common` (estado y cuerpo), `api` (montos, errores, listados) y `db` (el único SQL) |
+| **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas |
+| **api/schemas** | `src/api/schemas/` | los contratos de las respuestas con nombre, por dominio, y sus tipos |
+| **contract** | `src/screenplay/contract/` | rutas y esquemas Zod **generados** desde el OpenAPI de la API |
+| **database** | `src/database/` | la conexión de solo lectura a PostgreSQL |
+
+El detalle está en [`docs/architecture.md`](docs/architecture.md).
+
+## Crear una task nueva
+
+Toda task de API tiene la misma forma: manda la petición y verifica, en dos
+pasos separados, el estado y el contenido.
+
+```ts
+import { Task, the } from '@serenity-js/core';
+
+import type { Deposit } from '../../../api/schemas';
+import { Endpoints } from '../../contract/contract.generated';
+import { Http } from '../../interactions/Http';
+import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
+import { siEsElCaminoFeliz, verificarLaRespuesta } from '../comun';
+
+export const Depositar = {
+    monto: (monto: string) => ({
+        en: (
+            moneda: string,
+            expectedStatus: number = HttpStatus.Created,                  // default: el estado del camino feliz
+            expectedResponse: ExpectedResponse | undefined = siEsElCaminoFeliz(
+                expectedStatus,
+                HttpStatus.Created,
+                hasFields<Deposit>({ type: 'DEPOSIT', currency: moneda as Deposit['currency'] }),
+            ),
+        ): Task =>
+            Task.where(
+                the`#actor deposits ${monto} ${moneda}`,
+                Http.post(Endpoints.postAccountsByCurrencyDeposits, { amount: monto }, { ruta: { currency: moneda } }),
+                ...verificarLaRespuesta(expectedStatus, expectedResponse),   // 1. estado  2. contenido
+            ),
+    }),
+};
+```
+
+Las reglas:
+
+- **`expectedStatus` siempre es un parámetro con default**, nunca un valor
+  fijo. El default es el estado del camino feliz (201 crear, 200 consultar,
+  204 sin contenido).
+- **`expectedResponse` va aparte**, en su propio `Ensure`. Lleva default solo
+  si la respuesta refleja lo que se envió (crear, depositar, ordenar), y ese
+  default aplica únicamente cuando se espera el camino feliz. En consultas y
+  listados queda opcional y sin default.
+- **La misma task sirve para el error.** No se escribe una variante
+  `intentar…`:
+
+  ```ts
+  Depositar.monto('0').en('COP', HttpStatus.UnprocessableEntity)
+  ```
+
+- **Una task de API no guarda notas.** Si un paso posterior necesita un dato
+  de la respuesta, lo guarda una task `Recordar…` (en `tasks/comun.ts`), que
+  lee el cuerpo validado contra su esquema:
+
+  ```ts
+  export const RecordarLaOrden = (): Task =>
+      Task.where(the`#actor remembers the order`, notas().set('ultimaOrden', TheResponseBody.parsedAs(OrderSchema)));
+  ```
+
+- **La ruta sale del contrato** (`Endpoints.…`). Una task no escribe URLs ni
+  headers.
+- **La descripción va en inglés, con el tag `the`** y vocabulario de negocio.
+- **Las verificaciones en la base** siguen el mismo patrón, con
+  `expectedRecord`: ver `tasks/base/base.ts`.
+
+## Cuándo crear una Question específica
+
+Una Question **solo devuelve un valor**; quien afirma es
+`Ensure.that(question, expectation)`. Para leer la última respuesta no hace
+falta crear ninguna:
+
+```ts
+Ensure.that(TheResponseBody.was<UserProfile>(), hasFields({ country: 'MX', base_currency: 'MXN' }))
+Ensure.that(TheResponseBody.was<UserProfile>().id, equals(Fila.delUsuario().id))
+```
+
+Se crea una Question propia solo en estos casos:
+
+1. **Hay cálculo o transformación.** `Monto.suma(…)`, `Portafolio.posiciones()`,
+   `Respuesta.cantidadDeElementos()`.
+2. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
+   (`Fila`, `Cantidad`, `Saldo`).
+3. **La misma lectura se repite 3 veces o más.** Antes de eso, una constante
+   en el spec alcanza: `const orden = () => TheResponseBody.was<Order>();`.
 
 ## El reporte
 
@@ -70,6 +192,20 @@ mostrar tendencias y pruebas inestables. Para ver solo la corrida actual:
 ```sh
 REPORT_HISTORY=1 npm test; npm run report
 ```
+
+### No publicar reportes con tokens reales
+
+`Secreto` (`src/screenplay/notes/Secreto.ts`) hace lo que hace `Masked` en
+Serenity/JS: oculta un valor en la **descripción de los pasos**, donde sale
+como `******`. **No lo oculta en el intercambio HTTP** que el reporte guarda
+debajo de cada petición: ahí quedan, en claro, el header
+`Authorization: Bearer …`, las contraseñas que viajan en el cuerpo y los
+tokens de las respuestas.
+
+Contra la API local son usuarios y tokens descartables. Si la suite corre
+contra un ambiente con credenciales reales, el reporte **no se publica ni se
+comparte**. El workflow de CI sube `reports/serenity-js` como artefacto: hay
+que revisarlo antes de apuntarlo a un ambiente así.
 
 ## Documentación
 
