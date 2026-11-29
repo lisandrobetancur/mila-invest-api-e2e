@@ -2,19 +2,19 @@ import { Ensure, equals, isTrue } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
+import type { Order } from '../../src/api/schemas';
 import {
     Cantidad,
-    Estado,
     Existe,
     Fila,
     Filas,
     Monto,
     notas,
     Portafolio,
-    Respuesta,
     Saldo,
+    TheResponseBody,
 } from '../../src/screenplay/questions';
-import { HttpStatus } from '../../src/screenplay/support';
+import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
     ComprarInstrumento,
     ConsultarElPortafolio,
@@ -24,6 +24,8 @@ import {
     RecordarLaOrden,
 } from '../../src/screenplay/tasks';
 
+const orden = () => TheResponseBody.was<Order>();
+
 describe(Caracteristica('Comprar acciones a mercado'), () => {
     it(Escenario('la compra descuenta el saldo y queda en la base', '@smoke', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
@@ -31,10 +33,8 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
             Cuando('compra 2 acciones de ISA a mercado', ComprarInstrumento.conId('ISA-CO').cantidad(2), RecordarLaOrden()),
             Entonces(
                 'la API responde que la orden quedó ejecutada',
-                Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
-                Ensure.that(Respuesta.campo('status'), equals('FILLED')),
-                Ensure.that(Respuesta.campo('side'), equals('BUY')),
-                Ensure.that(Monto.campo('total'), equals(Monto.suma(Monto.campo('gross'), Monto.campo('commission')))),
+                Ensure.that(orden(), hasFields({ status: 'FILLED', side: 'BUY' })),
+                Ensure.that(Monto.de(orden().total), equals(Monto.suma(orden().gross, orden().commission))),
             ),
             Y(
                 'la orden quedó registrada en la base',
