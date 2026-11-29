@@ -2,7 +2,9 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { Estado, Monto, Respuesta, Saldo } from '../../src/screenplay/questions';
+import type { Order } from '../../src/api/schemas';
+import { Monto, Saldo, TheResponseBody } from '../../src/screenplay/questions';
+import { hasFields } from '../../src/screenplay/support';
 import { ComprarInstrumento, CrearUsuarioDePrueba } from '../../src/screenplay/tasks';
 
 /**
@@ -19,12 +21,8 @@ describe(Caracteristica('Demostración de un fallo'), () => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor tiene 8.000.000 COP', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
             Cuando('compra 1 acción de ISA', ComprarInstrumento.conId('ISA-CO').cantidad(1)),
-            Entonces(
-                'la orden queda ejecutada',
-                Ensure.that(Respuesta.estado(), equals(Estado.Creado)),
-                Ensure.that(Respuesta.campo('status'), equals('FILLED')),
-            ),
-            Y('le cobran una comisión de COP 4.999', Ensure.that(Monto.campo('commission'), equals('4999.00'))),
+            Entonces('la orden queda ejecutada', Ensure.that(TheResponseBody.was<Order>(), hasFields({ status: 'FILLED' }))),
+            Y('le cobran una comisión de COP 4.999', Ensure.that(Monto.de(TheResponseBody.was<Order>().commission), equals('4999.00'))),
             Y('este paso ya no llega a correr', Ensure.that(Saldo.enLaBase('COP'), equals('8000000.00'))),
         );
     });
