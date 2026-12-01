@@ -1,8 +1,8 @@
 import { type Answerable, type AnswersQuestions, Expectation, Question, type QuestionAdapter } from '@serenity-js/core';
-import { LastResponse } from '@serenity-js/rest';
 import Decimal from 'decimal.js';
 
-import type { Account } from '../../../api/schemas';
+import { AccountListSchema } from '../../../api/schemas';
+import { TheResponseBody } from '../common/TheResponseBody';
 
 /** An amount as it comes from the API (decimal string) or the database (`NUMERIC` as text). */
 export type AmountValue = string | number | Decimal;
@@ -62,8 +62,8 @@ export const Amount = {
      */
     availableIn: (currency: string): QuestionAdapter<string> =>
         Question.about(`the available balance in ${currency} according to the API`, async (actor) => {
-            const accounts = await actor.answer(LastResponse.body<Account[]>());
-            const account = Array.isArray(accounts) ? accounts.find((one) => one.currency === currency) : undefined;
+            const accounts = await actor.answer(TheResponseBody.was(AccountListSchema));
+            const account = accounts.find((one) => one.currency === currency);
             if (account === undefined) {
                 throw new Error(`The last response does not include the ${currency} account: ${JSON.stringify(accounts)}`);
             }

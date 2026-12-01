@@ -4,7 +4,7 @@ import { List, type QuestionAdapter } from '@serenity-js/core';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { type Transaction, TransactionListSchema } from '../../src/api/schemas';
-import { Amount, Count, notes, TheResponse, TheResponseBody } from '../../src/screenplay/questions';
+import { Amount, Count, notes, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
     ApiRejects,
@@ -32,7 +32,7 @@ describe(Caracteristica('Ver la actividad'), () => {
             Cuando('consulta su actividad', ViewActivity()),
             Entonces(
                 've tantos movimientos como transacciones tiene en la base',
-                Ensure.that(TheResponse.itemCount(), equals(Count.ofTransactions())),
+                Ensure.that(activity().items.length, equals(Count.ofTransactions())),
             ),
             Y('el más reciente es el depósito', Ensure.that(mostRecent(), hasFields({ type: 'DEPOSIT' }))),
         );
@@ -45,7 +45,7 @@ describe(Caracteristica('Ver la actividad'), () => {
             Entonces(
                 've solo la comisión de su compra',
                 Ensure.that(activity().items, containItemsWhereEachItem(hasFields({ type: 'FEE' }))),
-                Ensure.that(TheResponse.itemCount(), equals(1)),
+                Ensure.that(activity().items.length, equals(1)),
                 Ensure.that(mostRecent().order_id, equals(notes().get('lastOrder').id)),
                 Ensure.that(Amount.of(mostRecent().amount), equals(Amount.minus('0', notes().get('lastOrder').commission))),
             ),
@@ -53,7 +53,7 @@ describe(Caracteristica('Ver la actividad'), () => {
             Entonces(
                 've solo la compra, como en la base',
                 Ensure.that(activity().items, containItemsWhereEachItem(hasFields({ type: 'BUY' }))),
-                Ensure.that(TheResponse.itemCount(), equals(Count.ofTransactions('BUY'))),
+                Ensure.that(activity().items.length, equals(Count.ofTransactions('BUY'))),
             ),
         );
     });
@@ -64,7 +64,7 @@ describe(Caracteristica('Ver la actividad'), () => {
             Cuando('consulta su actividad desde 2099', ViewActivity.filteredBy({ from: '2099-01-01T00:00:00Z' })),
             Entonces(
                 'la lista está vacía',
-                Ensure.that(TheResponse.itemCount(), equals(0)),
+                Ensure.that(activity().items.length, equals(0)),
                 Ensure.that(activity(), hasFields({ next_cursor: null })),
             ),
         );

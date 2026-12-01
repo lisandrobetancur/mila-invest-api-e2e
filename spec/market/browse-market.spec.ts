@@ -3,7 +3,7 @@ import { containItemsWhereEachItem, Ensure, equals, not } from '@serenity-js/ass
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
 import { InstrumentListSchema } from '../../src/api/schemas';
-import { TheResponse, TheResponseBody, TheResponseStatus } from '../../src/screenplay/questions';
+import { TheResponseBody, TheResponseStatus } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
     ApiRejects,
@@ -18,6 +18,7 @@ import {
  * no scenario modifies it: listing it is deterministic.
  */
 const page = () => TheResponseBody.was(InstrumentListSchema);
+const idsInPage = () => page().items.as((items) => items.map((item) => item.id));
 
 describe(Caracteristica('Explorar el mercado'), () => {
     const signedIn = CreateTestUser.withoutBalance();
@@ -36,7 +37,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
                     Cuando(`filtra el mercado por ${example.country}`, BrowseMarket.with({ country: example.country })),
                     Entonces(
                         `ve solo los ${example.count} instrumentos de ${example.country}`,
-                        Ensure.that(TheResponse.itemCount(), equals(example.count)),
+                        Ensure.that(page().items.length, equals(example.count)),
                         Ensure.that(page().items, containItemsWhereEachItem(hasFields({ country: example.country }))),
                     ),
                 );
@@ -50,7 +51,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
             Cuando('busca los ETF de Colombia', BrowseMarket.with({ country: 'CO', type: 'ETF' })),
             Entonces(
                 'encuentra solo ICOLCAP',
-                Ensure.that(TheResponse.valuesOf('id'), equals(['ICOLCAP-CO'])),
+                Ensure.that(idsInPage(), equals(['ICOLCAP-CO'])),
                 Ensure.that(page(), hasFields({ next_cursor: null })),
             ),
         );
@@ -60,7 +61,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', signedIn),
             Cuando('busca "ecopetrol"', BrowseMarket.with({ q: 'ecopetrol' })),
-            Entonces('encuentra Ecopetrol', Ensure.that(TheResponse.valuesOf('id'), equals(['ECOPETROL-CO']))),
+            Entonces('encuentra Ecopetrol', Ensure.that(idsInPage(), equals(['ECOPETROL-CO']))),
         );
     });
 
@@ -70,10 +71,7 @@ describe(Caracteristica('Explorar el mercado'), () => {
             Cuando('pide el mercado de a 5', BrowseMarket.with({ limit: 5 }), RememberNextPage()),
             Entonces(
                 'la primera página son los 5 de Colombia y hay más',
-                Ensure.that(
-                    TheResponse.valuesOf('id'),
-                    equals(['ECOPETROL-CO', 'GEB-CO', 'ICOLCAP-CO', 'ISA-CO', 'PFBCOLOM-CO']),
-                ),
+                Ensure.that(idsInPage(), equals(['ECOPETROL-CO', 'GEB-CO', 'ICOLCAP-CO', 'ISA-CO', 'PFBCOLOM-CO'])),
                 Ensure.that(
                     page().as((list) => list.next_cursor),
                     not(equals(null)),
@@ -82,12 +80,12 @@ describe(Caracteristica('Explorar el mercado'), () => {
             Cuando('pide la página siguiente', ViewNextPage(5), RememberNextPage()),
             Entonces(
                 'siguen México y el primero de Perú',
-                Ensure.that(TheResponse.valuesOf('id'), equals(['AMXB-MX', 'CEMEXCPO-MX', 'GFNORTEO-MX', 'WALMEX-MX', 'BAP-PE'])),
+                Ensure.that(idsInPage(), equals(['AMXB-MX', 'CEMEXCPO-MX', 'GFNORTEO-MX', 'WALMEX-MX', 'BAP-PE'])),
             ),
             Cuando('pide la última', ViewNextPage(5)),
             Entonces(
                 'quedan tres y no hay más páginas',
-                Ensure.that(TheResponse.valuesOf('id'), equals(['BVN-PE', 'FERREYC1-PE', 'SCCO-PE'])),
+                Ensure.that(idsInPage(), equals(['BVN-PE', 'FERREYC1-PE', 'SCCO-PE'])),
                 Ensure.that(page(), hasFields({ next_cursor: null })),
             ),
         );

@@ -3,9 +3,11 @@ import { Ensure, isGreaterThan, isLessThan } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario } from '../../src/gherkin/gherkin';
 import { PriceHistorySchema } from '../../src/api/schemas';
-import { TheResponse, TheResponseBody } from '../../src/screenplay/questions';
+import { TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { ApiRejects, CreateTestUser, ViewPrices } from '../../src/screenplay/tasks';
+
+const prices = () => TheResponseBody.was(PriceHistorySchema);
 
 describe(Caracteristica('Serie de precios'), () => {
     const signedIn = CreateTestUser.withoutBalance();
@@ -20,9 +22,9 @@ describe(Caracteristica('Serie de precios'), () => {
                     Cuando(`pide los precios de WALMEX en ${range}`, ViewPrices.of('WALMEX-MX').inRange(range)),
                     Entonces(
                         'recibe una serie no vacía de como mucho 400 puntos, en pesos mexicanos',
-                        Ensure.that(TheResponseBody.was(PriceHistorySchema), hasFields({ range, currency: 'MXN' })),
-                        Ensure.that(TheResponse.countAt('points'), isGreaterThan(0)),
-                        Ensure.that(TheResponse.countAt('points'), isLessThan(401)),
+                        Ensure.that(prices(), hasFields({ range, currency: 'MXN' })),
+                        Ensure.that(prices().points.length, isGreaterThan(0)),
+                        Ensure.that(prices().points.length, isLessThan(401)),
                     ),
                 );
             });

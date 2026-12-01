@@ -3,7 +3,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 import { afterEach, describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { DashboardSummarySchema } from '../../src/api/schemas';
-import { notes, TheResponse, TheResponseBody } from '../../src/screenplay/questions';
+import { notes, TheResponseBody } from '../../src/screenplay/questions';
 import {
     CreateTestUser,
     RememberPortfolio,
@@ -12,6 +12,8 @@ import {
     ViewPortfolio,
     ViewSummary,
 } from '../../src/screenplay/tasks';
+
+const summary = () => TheResponseBody.was(DashboardSummarySchema);
 
 /**
  * Serial: prices change minute by minute, so two back-to-back calls can land
@@ -34,14 +36,11 @@ describe(Caracteristica('Resumen del inicio'), () => {
             Cuando('abre el resumen del inicio', ViewSummary()),
             Entonces(
                 'los totales son los mismos del portafolio',
-                Ensure.that(
-                    TheResponseBody.was(DashboardSummarySchema).portfolio_summary,
-                    equals(notes().get('portfolioSummary')),
-                ),
+                Ensure.that(summary().portfolio_summary, equals(notes().get('portfolioSummary'))),
             ),
             Y(
                 'muestra sus 5 movimientos más recientes',
-                Ensure.that(TheResponse.countAt('recent_transactions'), equals(5)),
+                Ensure.that(summary().recent_transactions.length, equals(5)),
             ),
         );
     });

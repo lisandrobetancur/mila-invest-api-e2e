@@ -149,15 +149,15 @@ Una pregunta **solo devuelve un valor**. Ninguna afirma: quien afirma es
 - `api/Errors`: `TheApiError.code()`, `fieldErrors()` y el mapa
   código → estado.
 - `api/Portfolio`: `ThePortfolio.positionIn('ISA-CO')`, `positions()`, `summary()`.
-- `api/Response`: `TheResponse.itemCount()`, `countAt('points')` y
-  `valuesOf('id')`, para los listados.
 - `db`: `Row.ofUser()`, `Row.ofLastOrder()`, `Rows.ofPositions()`,
   `Count.ofOrders()`, `Exists.positionIn(…)`, `Balance.inDatabase('COP')`.
   Todas sobre los datos **del actor** (su `userId` en las notas). `Row`
   exige que la fila exista; `OptionalRow` devuelve la fila o `null`.
 
 Para leer un campo de la respuesta no se crea una pregunta: se usa el cuerpo
-tipado, `TheResponseBody.was(OrderSchema).total`. Cuándo sí conviene crear una
+tipado, `TheResponseBody.was(OrderSchema).total`. Un listado, igual:
+`.items.length` para contar y `.items.as((items) => items.map(…))` para los
+valores de un campo. Cuándo sí conviene crear una
 está en el [README](../README.md#cuándo-crear-una-question-específica).
 
 ### `src/screenplay/tasks/`

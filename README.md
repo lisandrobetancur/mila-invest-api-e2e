@@ -161,10 +161,17 @@ Ensure.that(TheResponseBody.was(UserProfileSchema), hasFields({ country: 'MX', b
 Ensure.that(TheResponseBody.was(UserProfileSchema).id, equals(Row.ofUser().id))
 ```
 
+Un listado también se lee así, con tipos: cuántos ítems tiene y qué valores
+trae un campo en cada uno.
+
+```ts
+Ensure.that(TheResponseBody.was(InstrumentListSchema).items.length, equals(5))
+Ensure.that(TheResponseBody.was(InstrumentListSchema).items.as((items) => items.map((item) => item.id)), equals(['ICOLCAP-CO']))
+```
+
 Se crea una Question propia solo en estos casos:
 
-1. **Hay cálculo o transformación.** `Amount.sum(…)`, `ThePortfolio.positions()`,
-   `TheResponse.itemCount()`.
+1. **Hay cálculo o transformación.** `Amount.sum(…)`, `ThePortfolio.positions()`.
 2. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
    (`Row`, `Count`, `Balance`).
 3. **La misma lectura se repite 3 veces o más.** Antes de eso, una constante
