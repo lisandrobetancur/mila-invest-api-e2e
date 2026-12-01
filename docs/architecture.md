@@ -10,7 +10,7 @@ contaría una persona del negocio, y todo lo que huele a HTTP o a SQL vive lo
 más abajo posible.
 
 ```
-spec  →  tasks  →  interactions / questions  →  api/schemas  →  contract / database
+spec  →  steps  →  tasks / questions  →  interactions  →  api/schemas  →  contract / database
 ```
 
 Cada flecha es "puede importar". Al revés, nunca. El lint lo hace cumplir en
@@ -18,7 +18,8 @@ Cada flecha es "puede importar". Al revés, nunca. El lint lo hace cumplir en
 
 | Capa | Dónde | Qué sabe | Qué no sabe |
 |---|---|---|---|
-| **spec** | `spec/<capacidad>/<feature>.spec.ts` | el dominio: registrarse, comprar, depositar | rutas, headers, SQL, números de estado |
+| **spec** | `spec/<capacidad>/<feature>.spec.ts` | el Gherkin de negocio: cada paso llama uno o más steps | tareas, preguntas, aserciones, rutas, SQL |
+| **steps** | `src/screenplay/steps/<capacidad>/` | un resultado de negocio: consume (tareas, preguntas) y verifica | el texto del Gherkin |
 | **tasks** | `src/screenplay/tasks/` | pasos del dominio, componibles, que verifican su estado y su contenido | axios, headers, URLs, tablas |
 | **interactions** | `src/screenplay/interactions/` | **todo** lo de HTTP: token, `Idempotency-Key`, validación de la forma | el dominio |
 | **questions/common** | `src/screenplay/questions/common/` | el estado y el cuerpo de la última respuesta, para cualquier endpoint | el dominio |
@@ -27,7 +28,7 @@ Cada flecha es "puede importar". Al revés, nunca. El lint lo hace cumplir en
 | **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas | el dominio |
 | **api/schemas** | `src/api/schemas/` | los contratos de las respuestas con nombre, por dominio, y sus tipos | cómo se generan |
 | **paths** | `src/api/paths.ts` | las rutas de la API, escritas a mano | qué pide cada ruta |
-| **contract** | `src/screenplay/contract/contract.generated.ts` | esquemas zod y tipos, tal cual el OpenAPI | todo lo demás |
+| **contract** | `src/screenplay/contract/*.generated.ts` | esquemas zod (un archivo por dominio) y tipos, tal cual el OpenAPI | todo lo demás |
 | **database** | `src/database/` | cómo abrir y cerrar una conexión, por adaptador | qué se consulta |
 
 ## Las piezas
@@ -58,14 +59,22 @@ La única extensión del `test` de `@serenity-js/playwright-test`:
 en **solo lectura**. Otro motor = otro adaptador, nombrado en
 `database/index.ts`.
 
-### `src/screenplay/contract/contract.generated.ts`
+### `src/screenplay/contract/`
 
 **Generado** por `scripts/sync-contract.ts` desde
-`mila-invest-api/docs/openapi.json`; no se edita a mano.
+`mila-invest-api/docs/openapi.json`; no se edita a mano. Un archivo por
+dominio, para que ninguno crezca con toda la API:
 
-- `Schemas`: un esquema zod por respuesta exitosa, más `Problem`.
-- `RequestBody<'…'>` y `Query<'…'>`: los tipos de cuerpo y query.
-- `ErrorCodes` y `FieldErrorCodes`.
+| Archivo | Qué tiene |
+|---|---|
+| `auth`, `account`, `order`, `portfolio`, `market`, `platform` `.generated.ts` | `<Dominio>Responses`: un esquema zod por respuesta exitosa de las operaciones de ese dominio |
+| `common.generated.ts` | `ProblemSchema` (el cuerpo de todo error), `ErrorCodes` y `FieldErrorCodes` |
+| `requests.generated.ts` | `RequestBody<'…'>` y `Query<'…'>`: los tipos de cuerpo y query |
+| `contract.generated.ts` | reexporta todo, más `Schemas` (cada esquema por nombre de operación) |
+
+El dominio de cada operación sale del primer segmento de su ruta (`DOMAINS` en
+el script). Una ruta con un segmento nuevo hace fallar el sync hasta que se lo
+asigna a un dominio.
 
 `npm run contract:check` corre en CI: si la API cambia una forma, la suite se
 entera ahí y no a mitad de un escenario. Las rutas no se generan: viven en
@@ -98,10 +107,14 @@ ApiCall.post(Paths.orders)
    task pide `.authenticated()` y el actor tiene sesión (o el token de
    `.authenticatedWith(…)`, tal cual), e `Idempotency-Key` si la task pide
    `.withIdempotencyKey()`;
-3. después de responder, **valida la forma**: un éxito (el estado de
-   `.expecting`) contra su schema, y todo error contra `Problem`. Si la API
+3. después de responder, **valida la forma** con un solo `Ensure`: un éxito
+   (el estado de `.expecting`) contra su schema, y todo error contra `Problem`. Si la API
    cambia la forma de una respuesta, falla el paso que la pidió, con una línea
    por campo.
+
+`send()` devuelve una **lista** (el envío y la validación), que la tarea
+esparce (`...ApiCall.post(…)…send()`): así el reporte no agrega un nivel por la
+llamada.
 
 Es **inmutable**: cada método devuelve un `ApiCall` nuevo, así que una llamada
 guardada en una constante se puede reutilizar sin que los cambios se filtren.
@@ -113,11 +126,11 @@ su `expectedStatus` y su `expectedResponse`.
 
 Los contratos de las respuestas **con nombre**, un archivo por dominio
 (`AuthSchemas`, `OrderSchemas`, `PortfolioSchemas`…) más `ApiErrorSchema`.
-Ninguno se escribe a mano: cada uno apunta al esquema generado y exporta su
-tipo.
+Ninguno se escribe a mano: cada uno apunta al esquema generado de su dominio y
+exporta su tipo.
 
 ```ts
-export const OrderSchema = Schemas.postOrders;
+export const OrderSchema = OrderResponses.postOrders;
 export type Order = z.infer<typeof OrderSchema>;
 ```
 

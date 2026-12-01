@@ -4,16 +4,16 @@ import { Paths } from '../../../api/paths';
 import { DashboardSummarySchema, PortfolioSchema, TransactionListSchema } from '../../../api/schemas';
 import type { Query } from '../../contract/contract.generated';
 import { ApiCall } from '../../interactions/api';
-import { type ExpectedResponse, HttpStatus } from '../../support';
+import { type ExpectedResponse, HttpStatus, type StatusCode } from '../../support';
 import { verifyResponse } from '../common';
 
 type ActivityFilters = Query<'getTransactions'>;
 
 /** These are queries: no default `expectedResponse`. The totals are saved by `RememberPortfolio`. */
-export const ViewPortfolio = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+export const ViewPortfolio = (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor consults their portfolio`,
-        ApiCall.get(Paths.portfolio)
+        ...ApiCall.get(Paths.portfolio)
             .authenticated()
             .expecting(PortfolioSchema, HttpStatus.OK)
             .send(),
@@ -21,10 +21,10 @@ export const ViewPortfolio = (expectedStatus: number = HttpStatus.OK, expectedRe
     );
 
 export const ViewActivity = Object.assign(
-    (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor consults their activity`,
-            ApiCall.get(Paths.transactions)
+            ...ApiCall.get(Paths.transactions)
                 .authenticated()
                 .expecting(TransactionListSchema, HttpStatus.OK)
                 .send(),
@@ -33,12 +33,12 @@ export const ViewActivity = Object.assign(
     {
         filteredBy: (
             filters: ActivityFilters,
-            expectedStatus: number = HttpStatus.OK,
+            expectedStatus: StatusCode = HttpStatus.OK,
             expectedResponse?: ExpectedResponse,
         ): Task =>
             Task.where(
                 the`#actor consults their activity filtered by ${filters}`,
-                ApiCall.get(Paths.transactions)
+                ...ApiCall.get(Paths.transactions)
                     .withQueryParams(filters)
                     .authenticated()
                     .expecting(TransactionListSchema, HttpStatus.OK)
@@ -48,10 +48,10 @@ export const ViewActivity = Object.assign(
     },
 );
 
-export const ViewSummary = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+export const ViewSummary = (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor consults their home summary`,
-        ApiCall.get(Paths.dashboardSummary)
+        ...ApiCall.get(Paths.dashboardSummary)
             .authenticated()
             .expecting(DashboardSummarySchema, HttpStatus.OK)
             .send(),

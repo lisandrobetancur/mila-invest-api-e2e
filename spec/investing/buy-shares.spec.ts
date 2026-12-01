@@ -1,85 +1,36 @@
-import { Ensure, equals } from '@serenity-js/assertions';
-
 import { describe, it } from '../../src/fixtures';
-import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import { OrderSchema } from '../../src/api/schemas';
-import {
-    Amount,
-    Balance,
-    Count,
-    notes,
-    type OrderRow,
-    type PositionRow,
-    Row,
-    Rows,
-    ThePortfolio,
-    TheResponseBody,
-} from '../../src/screenplay/questions';
-import { hasFields, HttpStatus, Softly } from '../../src/screenplay/support';
-import {
-    ApiRejects,
-    BuyInstrument,
-    CreateTestUser,
-    RememberOrder,
-    VerifyOrderInDatabase,
-    VerifyPositionInDatabase,
-    ViewBalances,
-    ViewPortfolio,
-} from '../../src/screenplay/tasks';
-
-const order = () => TheResponseBody.was(OrderSchema);
+import { Caracteristica, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
+import { AccountSteps, BalanceSteps, BuySteps, OrderSteps, PortfolioSteps } from '../../src/screenplay/steps';
 
 describe(Caracteristica('Comprar acciones a mercado'), () => {
     it(Escenario('la compra descuenta el saldo y queda en la base', '@smoke', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Dado('que #actor tiene una cuenta con 8.000.000 COP', CreateTestUser.withBalance('8000000', 'COP')),
-            Cuando('compra 2 acciones de ISA a mercado', BuyInstrument.withId('ISA-CO').quantity(2), RememberOrder()),
-            Entonces(
-                'la API responde que la orden quedó ejecutada',
-                Softly.all(
-                    Ensure.that(order().status, equals('FILLED')),
-                    Ensure.that(order().side, equals('BUY')),
-                    Ensure.that(Amount.of(order().total), equals(Amount.sum(order().gross, order().commission))),
-                ),
-            ),
+            Dado('que #actor tiene una cuenta con 8.000.000 COP', AccountSteps.withBalance('8000000', 'COP')),
+            Entonces('la compra de 2 acciones de ISA a mercado debe quedar ejecutada', BuySteps.isFilled('ISA-CO', 2)),
+            Y('la orden debe quedar registrada en la base', OrderSteps.isRecordedInDatabase(2)),
             Y(
-                'la orden quedó registrada en la base',
-                Ensure.that(Count.ofOrders(), equals(1)),
-                VerifyOrderInDatabase(hasFields<OrderRow>({ status: 'FILLED', quantity: '2' })),
-                Ensure.that(Amount.of(Row.ofLastOrder().total), equals(Amount.of(notes().get('lastOrder').total))),
+                'debe generar una transacción por el bruto y otra por la comisión, que suman el total',
+                OrderSteps.hasTransactionsThatAddUp(),
             ),
+            Y('la posición debe aparecer en su portafolio y en la base', PortfolioSteps.hasPosition('ISA-CO', 2)),
             Y(
-                'generó una transacción por el bruto y otra por la comisión, que suman el total',
-                Ensure.that(Rows.lastOrderTransactionTypes(), equals(['BUY', 'FEE'])),
-                Ensure.that(Balance.movedByLastOrder(), equals(Amount.minus('0', notes().get('lastOrder').total))),
-            ),
-            Y(
-                'la posición aparece en su portafolio y en la base',
-                ViewPortfolio(),
-                Ensure.that(ThePortfolio.positionIn('ISA-CO').quantity, equals(2)),
-                VerifyPositionInDatabase('ISA-CO', hasFields<PositionRow>({ quantity: '2' })),
-            ),
-            Y(
-                'el saldo bajó por el total, comisión incluida, según la API y según la base',
-                ViewBalances(),
-                Ensure.that(Amount.availableIn('COP'), equals(Amount.minus('8000000', notes().get('lastOrder').total))),
-                Ensure.that(Balance.inDatabase('COP'), equals(Amount.minus('8000000', notes().get('lastOrder').total))),
+                'el saldo debe bajar por el total, comisión incluida, según la API y según la base',
+                BalanceSteps.droppedByLastOrderTotal('8000000', 'COP'),
             ),
         );
     });
 
     it(Escenario('sin saldo suficiente la compra se rechaza y no deja rastro', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Dado('que #actor tiene apenas 10.000 COP', CreateTestUser.withBalance('10000', 'COP')),
-            Cuando('intenta comprar 2 acciones de ISA', BuyInstrument.withId('ISA-CO').quantity(2, HttpStatus.UnprocessableEntity)),
+            Dado('que #actor tiene apenas 10.000 COP', AccountSteps.withBalance('10000', 'COP')),
             Entonces(
-                'la API rechaza la compra por saldo insuficiente',
-                ApiRejects.with('INSUFFICIENT_FUNDS').inField('quantity', 'TOO_LARGE'),
+                'la compra de 2 acciones de ISA debe rechazarse por saldo insuficiente',
+                BuySteps.isRejected('ISA-CO', 2, 'INSUFFICIENT_FUNDS', { field: 'quantity', code: 'TOO_LARGE' }),
             ),
             Y(
-                'no se creó ninguna orden y su saldo sigue intacto',
-                Ensure.that(Count.ofOrders(), equals(0)),
-                Ensure.that(Balance.inDatabase('COP'), equals('10000.00')),
+                'no debe crearse ninguna orden y su saldo debe seguir intacto',
+                OrderSteps.noneWasCreated(),
+                BalanceSteps.isInDatabase('10000', 'COP'),
             ),
         );
     });
@@ -95,16 +46,15 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
         for (const example of examples) {
             it(Escenario(`una cantidad ${example.reason} da ${example.code}`, '@inversion'), async ({ actorCalled }) => {
                 await actorCalled('Licho').attemptsTo(
-                    Dado('que #actor tiene saldo', CreateTestUser.withBalance('8000000', 'COP')),
-                    Cuando(
-                        `compra ${example.quantity} ISA`,
-                        BuyInstrument.withId('ISA-CO').quantity(example.quantity, HttpStatus.UnprocessableEntity),
-                    ),
+                    Dado('que #actor tiene saldo', AccountSteps.withBalance('8000000', 'COP')),
                     Entonces(
-                        'la API rechaza la cantidad',
-                        ApiRejects.with('VALIDATION_ERROR').inField('quantity', example.code),
+                        `la compra de ${example.quantity} ISA debe rechazarse por cantidad ${example.reason}`,
+                        BuySteps.isRejected('ISA-CO', example.quantity, 'VALIDATION_ERROR', {
+                            field: 'quantity',
+                            code: example.code,
+                        }),
                     ),
-                    Y('no quedó ninguna orden', Ensure.that(Count.ofOrders(), equals(0))),
+                    Y('no debe crearse ninguna orden', OrderSteps.noneWasCreated()),
                 );
             });
         }
@@ -112,10 +62,12 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
 
     it(Escenario('comprar un instrumento que no existe da 404', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Dado('que #actor tiene saldo', CreateTestUser.withBalance('8000000', 'COP')),
-            Cuando('compra un instrumento inexistente', BuyInstrument.withId('NOEXISTE-CO').quantity(1, HttpStatus.NotFound)),
-            Entonces('la API dice que no lo encuentra', ApiRejects.with('INSTRUMENT_NOT_FOUND')),
-            Y('no quedó ninguna orden', Ensure.that(Count.ofOrders(), equals(0))),
+            Dado('que #actor tiene saldo', AccountSteps.withBalance('8000000', 'COP')),
+            Entonces(
+                'la compra de un instrumento inexistente debe rechazarse porque no se encuentra',
+                BuySteps.isRejected('NOEXISTE-CO', 1, 'INSTRUMENT_NOT_FOUND'),
+            ),
+            Y('no debe crearse ninguna orden', OrderSteps.noneWasCreated()),
         );
     });
 });

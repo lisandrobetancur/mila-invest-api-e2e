@@ -60,19 +60,20 @@ Todo tiene default; un `.env` (ver `.env.example`) lo pisa.
 ## Estructura de capas
 
 ```
-spec  →  tasks  →  interactions / questions  →  api/schemas  →  contract / database
+spec  →  steps  →  tasks / questions  →  interactions  →  api/schemas  →  contract / database
 ```
 
 | Capa | Dónde | Qué hace |
 |---|---|---|
-| **spec** | `spec/<capacidad>/` | los escenarios, en Gherkin: `Dado` / `Cuando` / `Entonces` |
+| **spec** | `spec/<capacidad>/` | los escenarios, en Gherkin: cada paso llama uno o más steps |
+| **steps** | `src/screenplay/steps/<capacidad>/` | un resultado de negocio: llama la tarea, las preguntas y hace las verificaciones |
 | **tasks** | `src/screenplay/tasks/` | mandan una petición y verifican su estado y su contenido; las `Remember…` guardan notas y las `Verify…InDatabase` miran la base |
 | **interactions** | `src/screenplay/interactions/api/` | el protocolo (`ApiCall`): ruta, token, `Idempotency-Key` y validación del contrato, según lo que pide cada task |
 | **questions** | `src/screenplay/questions/` | solo devuelven valores: `common` (estado y cuerpo), `api` (montos, errores, listados) y `db` (el único SQL) |
 | **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas |
 | **api/schemas** | `src/api/schemas/` | los contratos de las respuestas con nombre, por dominio, y sus tipos |
 | **paths** | `src/api/paths.ts` | las rutas de la API, escritas a mano |
-| **contract** | `src/screenplay/contract/` | esquemas Zod y tipos **generados** desde el OpenAPI de la API |
+| **contract** | `src/screenplay/contract/` | esquemas Zod (un archivo por dominio) y tipos **generados** desde el OpenAPI de la API |
 | **database** | `src/database/` | la conexión de solo lectura a PostgreSQL |
 
 El detalle está en [`docs/architecture.md`](docs/architecture.md).
@@ -104,7 +105,7 @@ export const MakeDeposit = {
         ): Task =>
             Task.where(
                 the`#actor deposits ${amount} ${currency}`,
-                ApiCall.post(Paths.accountDeposits)
+                ...ApiCall.post(Paths.accountDeposits)
                     .withBody({ amount })
                     .withPathParams({ currency })
                     .authenticated()                                    // the actor's session token

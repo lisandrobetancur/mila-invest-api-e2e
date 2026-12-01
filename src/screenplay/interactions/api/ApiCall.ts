@@ -1,10 +1,11 @@
-import { type Answerable, Task } from '@serenity-js/core';
+import type { Activity, Answerable } from '@serenity-js/core';
 import { DeleteRequest, GetRequest, PatchRequest, PostRequest, PutRequest, Send } from '@serenity-js/rest';
 import type { z } from 'zod';
 
 import type { CallSpec, HttpMethod, PathParamsOf } from './CallSpec';
 import { configOf, pathOf } from './request';
 import { validateShape } from './shape';
+import type { StatusCode } from '../../support';
 
 /**
  * Every REST call of the suite. A task states only what is specific to its
@@ -22,7 +23,7 @@ import { validateShape } from './shape';
  * It is **immutable**: each method answers a new `ApiCall` and leaves the one
  * it was called on as it was, so a call kept in a constant can be reused.
  *
- * `send()` validates the shape of the response (the `expecting` schema on
+ * `send()` answers the activities that send it and validate the shape of the response (the `expecting` schema on
  * success, `Problem` on every error). It does **not** verify the status nor the
  * content: each task does that with its `expectedStatus` and `expectedResponse`.
  */
@@ -98,19 +99,18 @@ export class ApiCall<P extends string> {
     }
 
     /** The schema the body must satisfy when the API responds with `status`. */
-    expecting(schema: z.ZodType, status: number): ApiCall<P> {
+    expecting(schema: z.ZodType, status: StatusCode): ApiCall<P> {
         return new ApiCall({ ...this.#spec, expected: { schema, status } });
     }
 
-    /** The task that sends the call and validates the shape of its response. */
-    send(): Task {
+    /**
+     * The activities that send the call and validate the shape of its
+     * response. A list, not a task, so the report shows them right under the
+     * task that sends the call: `...ApiCall.post(Paths.orders)…send()`.
+     */
+    send(): Activity[] {
         const spec = this.#spec;
-        const raw = spec.rawBody === undefined ? '' : ' with a raw body';
-        return Task.where(
-            `#actor calls ${spec.method} ${spec.path}${raw}`,
-            Send.a(requestOf(spec)),
-            ...validateShape(spec.path, spec.expected),
-        );
+        return [Send.a(requestOf(spec)), validateShape(spec.path, spec.expected)];
     }
 }
 

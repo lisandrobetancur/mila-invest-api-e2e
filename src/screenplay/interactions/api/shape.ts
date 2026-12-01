@@ -1,5 +1,5 @@
-import { Ensure, equals, isGreaterThan } from '@serenity-js/assertions';
-import { type Activity, Check } from '@serenity-js/core';
+import { Ensure, equals } from '@serenity-js/assertions';
+import { type Activity, Question } from '@serenity-js/core';
 import { LastResponse } from '@serenity-js/rest';
 
 import { ApiErrorSchema } from '../../../api/schemas/ApiErrorSchema';
@@ -7,19 +7,20 @@ import { violationsOf } from '../../questions/api/Contract';
 import type { ExpectedShape } from './CallSpec';
 
 /**
- * After each call: if the API responded with the expected success status, the
- * body must satisfy the expected schema; if it responded with an error, the
- * body must be a `Problem`.
+ * The contract violations of the last response, one line per field: against
+ * the expected schema when the API answered the expected success status,
+ * against `Problem` when it answered an error, and none otherwise.
  */
-export const validateShape = (path: string, expected: ExpectedShape | undefined): Activity[] => [
-    ...(expected === undefined
-        ? []
-        : [
-              Check.whether(LastResponse.status(), equals(expected.status)).andIfSo(
-                  Ensure.that(violationsOf(expected.schema, `the response of ${path}`), equals([])),
-              ),
-          ]),
-    Check.whether(LastResponse.status(), isGreaterThan(399)).andIfSo(
-        Ensure.that(violationsOf(ApiErrorSchema, 'Problem'), equals([])),
-    ),
-];
+const contractViolations = (path: string, expected: ExpectedShape | undefined) =>
+    Question.about(`the contract violations in the response of ${path}`, async (actor) => {
+        const status = await actor.answer(LastResponse.status());
+        if (expected !== undefined && status === expected.status) {
+            return actor.answer(violationsOf(expected.schema, `the response of ${path}`));
+        }
+        if (status > 399) return actor.answer(violationsOf(ApiErrorSchema, 'Problem'));
+        return [];
+    });
+
+/** After each call, a single check: the body satisfies its contract (the success schema, or `Problem` on an error). */
+export const validateShape = (path: string, expected: ExpectedShape | undefined): Activity =>
+    Ensure.that(contractViolations(path, expected), equals([]));

@@ -16,12 +16,20 @@
  * The full convention is in
  * [`docs/writing-scenarios.md`](../../docs/writing-scenarios.md).
  */
-import { type Activity, Task } from '@serenity-js/core';
+import type { Activity, Task } from '@serenity-js/core';
 
+import { quietTask } from '../screenplay/notes/remember';
+
+/**
+ * A Gherkin step takes steps (each one a list of activities) or single
+ * activities, and lays them all out flat under the step, so the report shows
+ * the step, then each task and check, without an extra level per step. The
+ * notes the steps take (`remember`) are saved without showing up in the report.
+ */
 const step =
     (keyword: string) =>
-    (description: string, ...activities: Activity[]): Task =>
-        Task.where(`${keyword} ${description}`, ...activities);
+    (description: string, ...activities: Array<Activity | readonly Activity[]>): Task =>
+        quietTask(`${keyword} ${description}`, ...activities.flat());
 
 /** The scenario's context. */
 export const Dado = step('Dado');

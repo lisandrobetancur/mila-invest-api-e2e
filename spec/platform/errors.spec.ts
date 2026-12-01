@@ -1,11 +1,6 @@
-import { Ensure, equals } from '@serenity-js/assertions';
-
 import { describe, it } from '../../src/fixtures';
-import { Caracteristica, Cuando, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import { ApiErrorSchema } from '../../src/api/schemas';
-import { TheApiError, TheResponseBody, TheResponseStatus } from '../../src/screenplay/questions';
-import { hasFields, HttpStatus } from '../../src/screenplay/support';
-import { ApiRejects, RequestUnknownRoute, SendMalformedBody, ViewPortfolio } from '../../src/screenplay/tasks';
+import { Caracteristica, Entonces, Escenario } from '../../src/gherkin/gherkin';
+import { ErrorSteps } from '../../src/screenplay/steps';
 
 /**
  * Every error is `application/problem+json` with the contract's `Problem`
@@ -15,20 +10,19 @@ import { ApiRejects, RequestUnknownRoute, SendMalformedBody, ViewPortfolio } fro
 describe(Caracteristica('Errores de la plataforma'), () => {
     it(Escenario('una ruta desconocida responde 404 con un Problem', '@plataforma'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor pide una ruta que no existe', RequestUnknownRoute()),
-            Entonces('la API dice que no existe', ApiRejects.with('NOT_FOUND')),
-            Y(
-                'el error trae su título y su detalle',
-                Ensure.that(TheResponseBody.was(ApiErrorSchema), hasFields({ type: 'about:blank', status: 404 })),
+            Entonces(
+                'al pedir una ruta que no existe la API debe decir que no existe, con su título y su detalle',
+                ErrorSteps.unknownRouteIsRejected(),
             ),
         );
     });
 
     it(Escenario('un endpoint protegido sin token responde 401', '@plataforma'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor pide un portafolio sin haber iniciado sesión', ViewPortfolio(HttpStatus.Unauthorized)),
-            Entonces('la API pide autenticarse', ApiRejects.with('AUTH_TOKEN_INVALID')),
-            Y('el estado del cuerpo coincide con el de la respuesta', Ensure.that(TheResponseBody.was(ApiErrorSchema).status, equals(TheResponseStatus.was()))),
+            Entonces(
+                'al pedir un portafolio sin haber iniciado sesión la API debe pedir autenticarse, con el mismo estado en el cuerpo',
+                ErrorSteps.protectedEndpointWithoutTokenIsRejected(),
+            ),
         );
     });
 
@@ -36,12 +30,10 @@ describe(Caracteristica('Errores de la plataforma'), () => {
         // The original request expected 400; the API answers 422 VALIDATION_ERROR
         // (contract §7.3: it replaces Fastify's 400). See docs/api-notes.md.
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor manda un login con el JSON cortado', SendMalformedBody()),
             Entonces(
-                'la API dice que el cuerpo no se pudo interpretar',
-                ApiRejects.with('VALIDATION_ERROR').inField('body', 'INVALID_FORMAT'),
+                'al mandar un login con el JSON cortado la API debe decir que el cuerpo no se pudo interpretar, como único error',
+                ErrorSteps.malformedBodyIsRejected(),
             ),
-            Y('es el único error', Ensure.that(TheApiError.fieldErrors(), equals(['body:INVALID_FORMAT']))),
         );
     });
 });

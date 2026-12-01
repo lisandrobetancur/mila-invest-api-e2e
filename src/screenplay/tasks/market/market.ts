@@ -5,7 +5,7 @@ import { InstrumentDetailSchema, InstrumentListSchema, PriceHistorySchema } from
 import type { Query } from '../../contract/contract.generated';
 import { ApiCall } from '../../interactions/api';
 import { notes } from '../../notes/SessionNotes';
-import { type ExpectedResponse, HttpStatus } from '../../support';
+import { type ExpectedResponse, HttpStatus, type StatusCode } from '../../support';
 import { verifyResponse } from '../common';
 
 type Filters = Query<'getInstruments'>;
@@ -15,12 +15,12 @@ type Range = NonNullable<Query<'getInstrumentsByIdPrices'>['range']>;
 const listInstruments = (
     description: Answerable<string>,
     query: Filters | ReturnType<typeof Question.about<Filters>>,
-    expectedStatus: number,
+    expectedStatus: StatusCode,
     expectedResponse?: ExpectedResponse,
 ): Task =>
     Task.where(
         description,
-        ApiCall.get(Paths.instruments)
+        ...ApiCall.get(Paths.instruments)
             .withQueryParams(query)
             .authenticated()
             .expecting(InstrumentListSchema, HttpStatus.OK)
@@ -30,16 +30,16 @@ const listInstruments = (
 
 /** Lists the instruments, with the contract's filters (`country`, `type`, `q`, `limit`). */
 export const BrowseMarket = {
-    all: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    all: (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         listInstruments(the`#actor browses the market`, {}, expectedStatus, expectedResponse),
-    with: (filters: Filters, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    with: (filters: Filters, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         listInstruments(the`#actor browses the market filtered by ${filters}`, filters, expectedStatus, expectedResponse),
 };
 
 /** The page after the last one saved by `RememberNextPage`, using its `next_cursor`. */
 export const ViewNextPage = (
     limit: number,
-    expectedStatus: number = HttpStatus.OK,
+    expectedStatus: StatusCode = HttpStatus.OK,
     expectedResponse?: ExpectedResponse,
 ): Task =>
     listInstruments(
@@ -54,10 +54,10 @@ export const ViewNextPage = (
     );
 
 export const ViewInstrument = {
-    withId: (id: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    withId: (id: string, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor views the details of ${id}`,
-            ApiCall.get(Paths.instrumentById)
+            ...ApiCall.get(Paths.instrumentById)
                 .withPathParams({ id })
                 .authenticated()
                 .expecting(InstrumentDetailSchema, HttpStatus.OK)
@@ -68,10 +68,10 @@ export const ViewInstrument = {
 
 export const ViewPrices = {
     of: (id: string) => ({
-        inRange: (range: Range, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        inRange: (range: Range, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor views the prices of ${id} over ${range}`,
-                ApiCall.get(Paths.instrumentPrices)
+                ...ApiCall.get(Paths.instrumentPrices)
                     .withPathParams({ id })
                     .withQueryParams({ range })
                     .authenticated()
@@ -80,10 +80,10 @@ export const ViewPrices = {
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
         /** A range the contract does not allow. */
-        inInvalidRange: (range: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        inInvalidRange: (range: string, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor asks for the prices of ${id} over ${range}`,
-                ApiCall.get(Paths.instrumentPrices)
+                ...ApiCall.get(Paths.instrumentPrices)
                     .withPathParams({ id })
                     .withQueryParams({ range })
                     .authenticated()

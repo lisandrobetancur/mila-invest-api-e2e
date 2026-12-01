@@ -1,5 +1,6 @@
 import type { Answerable } from '@serenity-js/core';
 import type { z } from 'zod';
+import type { StatusCode } from '../../support';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -11,7 +12,7 @@ export type PathParamsOf<P extends string> = P extends `${string}{${infer Name}}
 /** The schema a successful response must satisfy, and the status that counts as success. */
 export interface ExpectedShape {
     readonly schema: z.ZodType;
-    readonly status: number;
+    readonly status: StatusCode;
 }
 
 /** What a call is, once the fluent methods of `ApiCall` have described it. Never changed: each method makes a new one. */

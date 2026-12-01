@@ -21,5 +21,11 @@ export const HttpStatus = {
     InternalServerError: 500,
 } as const;
 
+/**
+ * One of the named statuses: `HttpStatus.Created`, never a bare number. A
+ * task's `expectedStatus` takes this type, so `999` does not compile.
+ */
+export type StatusCode = (typeof HttpStatus)[keyof typeof HttpStatus];
+
 /** `true` for a 2xx. */
 export const isSuccessful = (status: number): boolean => status >= 200 && status < 300;

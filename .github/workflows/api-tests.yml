@@ -68,7 +68,7 @@ jobs:
           path: mila-invest-api
 
       # El contrato con la API son dos archivos: el compose que la levanta y el
-      # OpenAPI del que sale `contract.generated.ts`.
+      # OpenAPI del que salen los `src/screenplay/contract/*.generated.ts`.
       - name: ¿La API está publicada?
         id: api
         run: |

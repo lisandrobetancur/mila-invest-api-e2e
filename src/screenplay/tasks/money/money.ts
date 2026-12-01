@@ -3,7 +3,7 @@ import { Task, the } from '@serenity-js/core';
 import { Paths } from '../../../api/paths';
 import { AccountListSchema, type Deposit, DepositSchema } from '../../../api/schemas';
 import { ApiCall } from '../../interactions/api';
-import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
+import { type ExpectedResponse, hasFields, HttpStatus, type StatusCode } from '../../support';
 import { ifHappyPath, verifyResponse } from '../common';
 
 /**
@@ -18,7 +18,7 @@ export const MakeDeposit = {
     amount: (amount: string) => ({
         in: (
             currency: string,
-            expectedStatus: number = HttpStatus.Created,
+            expectedStatus: StatusCode = HttpStatus.Created,
             expectedResponse: ExpectedResponse | undefined = ifHappyPath(
                 expectedStatus,
                 HttpStatus.Created,
@@ -27,7 +27,7 @@ export const MakeDeposit = {
         ): Task =>
             Task.where(
                 the`#actor deposits ${amount} ${currency}`,
-                ApiCall.post(Paths.accountDeposits)
+                ...ApiCall.post(Paths.accountDeposits)
                     .withBody({ amount })
                     .withPathParams({ currency })
                     .authenticated()
@@ -40,10 +40,10 @@ export const MakeDeposit = {
 };
 
 /** `GET /accounts`: to read the balance with `Amount.availableIn(…)`. */
-export const ViewBalances = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+export const ViewBalances = (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor consults their balances`,
-        ApiCall.get(Paths.accounts)
+        ...ApiCall.get(Paths.accounts)
             .authenticated()
             .expecting(AccountListSchema, HttpStatus.OK)
             .send(),

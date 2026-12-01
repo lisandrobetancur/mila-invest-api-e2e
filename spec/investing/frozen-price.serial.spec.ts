@@ -1,18 +1,6 @@
-import { Ensure, equals } from '@serenity-js/assertions';
-
 import { afterEach, describe, it } from '../../src/fixtures';
-import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import { LedgerCheckSchema, OrderPreviewSchema, OrderSchema } from '../../src/api/schemas';
-import { Amount, Balance, TheResponseBody } from '../../src/screenplay/questions';
-import { hasFields } from '../../src/screenplay/support';
-import {
-    BuyInstrument,
-    CreateTestUser,
-    FreezePrice,
-    PreviewOrder,
-    RestoreControl,
-    VerifyLedger,
-} from '../../src/screenplay/tasks';
+import { Caracteristica, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
+import { AccountSteps, BalanceSteps, BuySteps, ControlSteps, OrderSteps, PreviewSteps } from '../../src/screenplay/steps';
 
 /**
  * Serial: freezes ISA's price for everyone. With the price fixed, every amount
@@ -21,14 +9,9 @@ import {
  * ISA at 20,000.00 -> buys at 20,020.00 (0.10 % spread).
  * Commission in Colombia: 0.30 % of gross, minimum COP 5,000.
  */
-const preview = () => TheResponseBody.was(OrderPreviewSchema);
-const order = () => TheResponseBody.was(OrderSchema);
-/** `executed_price` is null on a rejected order: `Amount` fails there, which is what we want. */
-const executedPrice = () => order().as((placed) => placed.executed_price ?? 'no price');
-
 describe(Caracteristica('Montos exactos con el precio congelado'), () => {
     afterEach(async ({ actorCalled }) => {
-        await actorCalled('Licho').attemptsTo(RestoreControl('ISA-CO'));
+        await actorCalled('Licho').attemptsTo(...ControlSteps.restored('ISA-CO'));
     });
 
     describe(EsquemaDelEscenario('la comisión es el 0,30 % del bruto, con un mínimo de COP 5.000'), () => {
@@ -42,30 +25,27 @@ describe(Caracteristica('Montos exactos con el precio congelado'), () => {
                 Escenario(`comprar ${example.quantity} ISA cobra ${example.rule} de comisión`, '@inversion', '@precios'),
                 async ({ actorCalled }) => {
                     await actorCalled('Licho').attemptsTo(
-                        Dado('que ISA cotiza a 20.000,00', FreezePrice.of('ISA-CO').at('20000.00')),
-                        Y('#actor tiene 8.000.000 COP', CreateTestUser.withBalance('8000000', 'COP')),
-                        Cuando(`previsualiza la compra de ${example.quantity}`, PreviewOrder.buying('ISA-CO').quantity(example.quantity)),
+                        Dado('que ISA cotiza a 20.000,00', ControlSteps.priceFrozen('ISA-CO', '20000.00')),
+                        Y('#actor tiene 8.000.000 COP', AccountSteps.withBalance('8000000', 'COP')),
                         Entonces(
-                            'el preview trae los montos calculados',
-                            Ensure.that(Amount.of(preview().estimated_price), equals('20020.00')),
-                            Ensure.that(Amount.of(preview().gross), equals(example.gross)),
-                            Ensure.that(Amount.of(preview().commission), equals(example.commission)),
-                            Ensure.that(Amount.of(preview().total), equals(example.total)),
-                            Ensure.that(Amount.of(preview().available_after), equals(example.balance)),
+                            `el preview de la compra de ${example.quantity} debe traer los montos calculados`,
+                            PreviewSteps.hasExactAmounts('ISA-CO', example.quantity, {
+                                price: '20020.00',
+                                gross: example.gross,
+                                commission: example.commission,
+                                total: example.total,
+                                availableAfter: example.balance,
+                            }),
                         ),
-                        Cuando('confirma la compra', BuyInstrument.withId('ISA-CO').quantity(example.quantity)),
-                        Entonces(
-                            'la orden se ejecuta exactamente por esos montos',
-                            Ensure.that(order(), hasFields({ status: 'FILLED' })),
-                            Ensure.that(Amount.of(executedPrice()), equals('20020.00')),
-                            Ensure.that(Amount.of(order().total), equals(example.total)),
-                        ),
-                        Y('en la base le queda exactamente lo que anticipó el preview', Ensure.that(Balance.inDatabase('COP'), equals(example.balance))),
                         Y(
-                            'el ledger sigue cuadrando',
-                            VerifyLedger(),
-                            Ensure.that(TheResponseBody.was(LedgerCheckSchema), hasFields({ balanced: true })),
+                            'al confirmar la compra, la orden debe ejecutarse exactamente por esos montos',
+                            BuySteps.isFilledExactly('ISA-CO', example.quantity, { price: '20020.00', total: example.total }),
                         ),
+                        Y(
+                            'en la base le debe quedar exactamente lo que anticipó el preview',
+                            BalanceSteps.isInDatabase(example.balance, 'COP'),
+                        ),
+                        Y('el ledger debe seguir cuadrando', OrderSteps.leftTheLedgerBalanced()),
                     );
                 },
             );
