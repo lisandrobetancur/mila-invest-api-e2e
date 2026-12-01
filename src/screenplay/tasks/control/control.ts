@@ -9,9 +9,10 @@
  */
 import { type Answerable, Question, Task, the } from '@serenity-js/core';
 
-import { Endpoints } from '../../contract/contract.generated';
-import { Http } from '../../interactions/Http';
-import { type ExpectedResponse, HttpStatus } from '../../support';
+import { Paths } from '../../../api/paths';
+import { ClockSchema, FrozenPriceSchema, MarketOverrideSchema } from '../../../api/schemas';
+import { ApiCall } from '../../interactions/api';
+import { type ExpectedResponse, HttpStatus, type StatusCode } from '../../support';
 import { verifyResponse } from '../common';
 import type { CountryCode } from '../setup/data';
 
@@ -20,21 +21,24 @@ const COUNTRIES: readonly CountryCode[] = ['CO', 'MX', 'PE'];
 const setClock = (
     description: Answerable<string>,
     instant: Answerable<string | null>,
-    expectedStatus: number,
+    expectedStatus: StatusCode,
     expectedResponse?: ExpectedResponse,
 ): Task =>
     Task.where(
         description,
-        Http.post(Endpoints.postTestingClock, Question.fromObject({ now: instant })),
+        ...ApiCall.post(Paths.testingClock)
+            .withBody(Question.fromObject({ now: instant }))
+            .expecting(ClockSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
 export const StopClock = {
     /** At an ISO 8601 instant (`2026-11-21T15:00:00Z`). */
-    at: (instant: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    at: (instant: string, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         setClock(the`#actor stops the API clock at ${instant}`, instant, expectedStatus, expectedResponse),
     /** That many minutes from now: so that a token issued earlier expires. */
-    minutesFromNow: (minutes: number, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    minutesFromNow: (minutes: number, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         setClock(
             the`#actor moves the API clock ${minutes} minutes ahead and stops it`,
             Question.about(`${minutes} minutes from now`, () => new Date(Date.now() + minutes * 60_000).toISOString()),
@@ -43,25 +47,33 @@ export const StopClock = {
         ),
 };
 
-export const ReleaseClock = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+export const ReleaseClock = (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     setClock(the`#actor releases the API clock`, null, expectedStatus, expectedResponse);
 
 export const FreezePrice = {
     of: (instrument: string) => ({
-        at: (price: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        at: (price: string, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor freezes the price of ${instrument} at ${price}`,
-                Http.post(Endpoints.postTestingPricesByInstrumentId, { price }, { pathParams: { instrument_id: instrument } }),
+                ...ApiCall.post(Paths.testingPricesByInstrumentId)
+                    .withBody({ price })
+                    .withPathParams({ instrument_id: instrument })
+                    .expecting(FrozenPriceSchema, HttpStatus.OK)
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
     }),
 };
 
 export const ReleasePrice = {
-    of: (instrument: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    of: (instrument: string, expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor releases the price of ${instrument}`,
-            Http.post(Endpoints.postTestingPricesByInstrumentId, { price: null }, { pathParams: { instrument_id: instrument } }),
+            ...ApiCall.post(Paths.testingPricesByInstrumentId)
+                .withBody({ price: null })
+                .withPathParams({ instrument_id: instrument })
+                .expecting(FrozenPriceSchema, HttpStatus.OK)
+                .send(),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
@@ -70,30 +82,35 @@ const forceMarket = (
     country: CountryCode,
     alwaysOpen: boolean | null,
     how: string,
-    expectedStatus: number = HttpStatus.OK,
+    expectedStatus: StatusCode = HttpStatus.OK,
     expectedResponse?: ExpectedResponse,
 ): Task =>
     Task.where(
         `#actor makes the ${country} market ${how}`,
-        Http.post(Endpoints.postTestingMarketByCountry, { always_open: alwaysOpen }, { pathParams: { country } }),
+        ...ApiCall.post(Paths.testingMarketByCountry)
+            .withBody({ always_open: alwaysOpen })
+            .withPathParams({ country })
+            .expecting(MarketOverrideSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
 export const ForceMarket = {
     of: (country: CountryCode) => ({
         /** Closed outside the simulated trading hours of §8.1. */
-        toFollowTradingHours: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        toFollowTradingHours: (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             forceMarket(country, false, 'follow its trading hours', expectedStatus, expectedResponse),
-        toStayAlwaysOpen: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        toStayAlwaysOpen: (expectedStatus: StatusCode = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             forceMarket(country, true, 'stay always open', expectedStatus, expectedResponse),
     }),
 };
 
 /** Truncates the database and runs the seed again. Wipes **everyone's** data. */
-export const ResetData = (expectedStatus: number = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
+export const ResetData = (expectedStatus: StatusCode = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor resets the API data`,
-        Http.post(Endpoints.postTestingReset),
+        ...ApiCall.post(Paths.testingReset)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 

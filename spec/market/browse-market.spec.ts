@@ -1,26 +1,13 @@
-import { containItemsWhereEachItem, Ensure, equals, not } from '@serenity-js/assertions';
-
 import { describe, it } from '../../src/fixtures';
-import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import type { InstrumentList } from '../../src/api/schemas';
-import { TheResponse, TheResponseBody, TheResponseStatus } from '../../src/screenplay/questions';
-import { hasFields, HttpStatus } from '../../src/screenplay/support';
-import {
-    ApiRejects,
-    BrowseMarket,
-    CreateTestUser,
-    RememberNextPage,
-    ViewNextPage,
-} from '../../src/screenplay/tasks';
+import { Caracteristica, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
+import { AccountSteps, MarketSteps } from '../../src/screenplay/steps';
 
 /**
  * The catalog is the seed's (13 instruments, sorted by country and ticker) and
  * no scenario modifies it: listing it is deterministic.
  */
-const page = () => TheResponseBody.was<InstrumentList>();
-
 describe(Caracteristica('Explorar el mercado'), () => {
-    const signedIn = CreateTestUser.withoutBalance();
+    const signedIn = AccountSteps.withoutBalance();
 
     describe(EsquemaDelEscenario('el listado se filtra por país'), () => {
         const examples = [
@@ -33,11 +20,9 @@ describe(Caracteristica('Explorar el mercado'), () => {
             it(Escenario(`en ${example.country} hay ${example.count} instrumentos`, '@mercado'), async ({ actorCalled }) => {
                 await actorCalled('Licho').attemptsTo(
                     Dado('que #actor inició sesión', signedIn),
-                    Cuando(`filtra el mercado por ${example.country}`, BrowseMarket.with({ country: example.country })),
                     Entonces(
-                        `ve solo los ${example.count} instrumentos de ${example.country}`,
-                        Ensure.that(TheResponse.itemCount(), equals(example.count)),
-                        Ensure.that(page().items, containItemsWhereEachItem(hasFields({ country: example.country }))),
+                        `el mercado filtrado por ${example.country} debe mostrar solo sus ${example.count} instrumentos`,
+                        MarketSteps.listsCountry(example.country, example.count),
                     ),
                 );
             });
@@ -47,11 +32,9 @@ describe(Caracteristica('Explorar el mercado'), () => {
     it(Escenario('país y tipo se combinan', '@smoke', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', signedIn),
-            Cuando('busca los ETF de Colombia', BrowseMarket.with({ country: 'CO', type: 'ETF' })),
             Entonces(
-                'encuentra solo ICOLCAP',
-                Ensure.that(TheResponse.valuesOf('id'), equals(['ICOLCAP-CO'])),
-                Ensure.that(page(), hasFields({ next_cursor: null })),
+                'los ETF de Colombia deben ser solo ICOLCAP, en una sola página',
+                MarketSteps.listsExactly({ country: 'CO', type: 'ETF' }, ['ICOLCAP-CO'], { lastPage: true }),
             ),
         );
     });
@@ -59,36 +42,24 @@ describe(Caracteristica('Explorar el mercado'), () => {
     it(Escenario('la búsqueda mira el ticker y el nombre', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', signedIn),
-            Cuando('busca "ecopetrol"', BrowseMarket.with({ q: 'ecopetrol' })),
-            Entonces('encuentra Ecopetrol', Ensure.that(TheResponse.valuesOf('id'), equals(['ECOPETROL-CO']))),
+            Entonces('la búsqueda de "ecopetrol" debe encontrar Ecopetrol', MarketSteps.listsExactly({ q: 'ecopetrol' }, ['ECOPETROL-CO'])),
         );
     });
 
     it(Escenario('la paginación por cursor recorre todo sin repetir', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', signedIn),
-            Cuando('pide el mercado de a 5', BrowseMarket.with({ limit: 5 }), RememberNextPage()),
             Entonces(
-                'la primera página son los 5 de Colombia y hay más',
-                Ensure.that(
-                    TheResponse.valuesOf('id'),
-                    equals(['ECOPETROL-CO', 'GEB-CO', 'ICOLCAP-CO', 'ISA-CO', 'PFBCOLOM-CO']),
-                ),
-                Ensure.that(
-                    page().as((list) => list.next_cursor),
-                    not(equals(null)),
-                ),
+                'la primera página de a 5 deben ser los 5 de Colombia, y debe haber más',
+                MarketSteps.firstPageHas(5, ['ECOPETROL-CO', 'GEB-CO', 'ICOLCAP-CO', 'ISA-CO', 'PFBCOLOM-CO']),
             ),
-            Cuando('pide la página siguiente', ViewNextPage(5), RememberNextPage()),
-            Entonces(
-                'siguen México y el primero de Perú',
-                Ensure.that(TheResponse.valuesOf('id'), equals(['AMXB-MX', 'CEMEXCPO-MX', 'GFNORTEO-MX', 'WALMEX-MX', 'BAP-PE'])),
+            Y(
+                'la página siguiente deben ser México y el primero de Perú',
+                MarketSteps.nextPageHas(5, ['AMXB-MX', 'CEMEXCPO-MX', 'GFNORTEO-MX', 'WALMEX-MX', 'BAP-PE']),
             ),
-            Cuando('pide la última', ViewNextPage(5)),
-            Entonces(
-                'quedan tres y no hay más páginas',
-                Ensure.that(TheResponse.valuesOf('id'), equals(['BVN-PE', 'FERREYC1-PE', 'SCCO-PE'])),
-                Ensure.that(page(), hasFields({ next_cursor: null })),
+            Y(
+                'la última página deben ser los tres que quedan, sin más páginas',
+                MarketSteps.lastPageHas(5, ['BVN-PE', 'FERREYC1-PE', 'SCCO-PE']),
             ),
         );
     });
@@ -96,16 +67,19 @@ describe(Caracteristica('Explorar el mercado'), () => {
     it(Escenario('un límite por encima de 100 se rechaza', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
             Dado('que #actor inició sesión', signedIn),
-            Cuando('pide 101 instrumentos por página', BrowseMarket.with({ limit: 101 }, HttpStatus.UnprocessableEntity)),
-            Entonces('la API rechaza el límite', ApiRejects.with('VALIDATION_ERROR').inField('limit', 'TOO_LARGE')),
+            Entonces(
+                'pedir 101 instrumentos por página debe rechazarse por límite demasiado grande',
+                MarketSteps.rejectsFilters({ limit: 101 }, 'VALIDATION_ERROR', { field: 'limit', code: 'TOO_LARGE' }),
+            ),
         );
     });
 
     it(Escenario('sin sesión no se ve el mercado', '@mercado'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Cuando('#actor explora el mercado sin haber iniciado sesión', BrowseMarket.all(HttpStatus.Unauthorized)),
-            Entonces('la API pide autenticarse', ApiRejects.with('AUTH_TOKEN_INVALID')),
-            Y('no recibe instrumentos', Ensure.that(TheResponseStatus.was(), equals(HttpStatus.Unauthorized))),
+            Entonces(
+                'explorar el mercado sin haber iniciado sesión debe pedir autenticarse, sin mostrar instrumentos',
+                MarketSteps.isRefusedWithoutSession(),
+            ),
         );
     });
 });

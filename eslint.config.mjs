@@ -9,7 +9,7 @@ export default tseslint.config(
             'reports/**',
             'playwright-report/**',
             'test-results/**',
-            'src/screenplay/contract/contract.generated.ts',
+            'src/screenplay/contract/*.generated.ts',
         ],
     },
     eslint.configs.recommended,
@@ -38,7 +38,7 @@ export default tseslint.config(
         rules: { 'no-restricted-properties': 'off' },
     },
     {
-        // Layer rules: a spec speaks business. No HTTP, SQL or contract.
+        // Layer rules: a spec speaks business. Each Gherkin step calls steps; no tasks, questions, assertions, HTTP, SQL or contract.
         files: ['spec/**/*.ts'],
         rules: {
             'no-restricted-imports': [
@@ -49,11 +49,25 @@ export default tseslint.config(
                         { name: '@serenity-js/rest', message: 'Requests are sent by the tasks (src/screenplay/tasks).' },
                         { name: 'axios', message: 'Requests are sent by the tasks (src/screenplay/tasks).' },
                         { name: 'pg', message: 'The database is read with questions (src/screenplay/questions/db).' },
+                        { name: '@serenity-js/assertions', message: 'Assertions live in the steps (src/screenplay/steps).' },
                     ],
                     patterns: [
                         {
                             group: ['**/interactions/**', '**/contract/**', '**/database/**', '**/abilities/**'],
-                            message: 'A spec uses only tasks and questions.',
+                            message: 'A spec uses only steps (src/screenplay/steps).',
+                        },
+                        {
+                            group: [
+                                '**/screenplay/tasks',
+                                '**/screenplay/tasks/**',
+                                '**/screenplay/questions',
+                                '**/screenplay/questions/**',
+                                '**/screenplay/support',
+                                '**/screenplay/support/**',
+                                '**/api/schemas',
+                                '**/api/schemas/**',
+                            ],
+                            message: 'A Gherkin step calls steps (src/screenplay/steps); tasks, questions and assertions go inside them.',
                         },
                     ],
                 },
@@ -66,7 +80,7 @@ export default tseslint.config(
                 },
                 {
                     selector: 'Literal[value=/^\\/api\\//]',
-                    message: 'Paths come from the contract, inside the tasks.',
+                    message: 'Paths come from src/api/paths.ts, inside the tasks.',
                 },
             ],
         },

@@ -1,32 +1,62 @@
 /**
- * Generates `src/screenplay/contract/contract.generated.ts` from the API
- * contract (`${MILA_API_PATH}/docs/openapi.json`).
+ * Generates `src/screenplay/contract/*.generated.ts` from the API contract
+ * (`${MILA_API_PATH}/docs/openapi.json`), one file per domain so no file grows
+ * with the whole API.
  *
  * ```bash
- * npm run contract:sync    # regenerates the file
- * npm run contract:check   # regenerates in memory and fails if it differs (runs in CI)
+ * npm run contract:sync    # regenerates the files
+ * npm run contract:check   # regenerates in memory and fails if any differs (runs in CI)
  * ```
+ *
+ * The files:
+ *
+ * - `<domain>.generated.ts` (`auth`, `account`, `order`, `portfolio`, `market`,
+ *   `platform`): `<Domain>Responses`, one zod schema per successful response
+ *   with a body of that domain's operations (see `DOMAINS`);
+ * - `common.generated.ts`: the shared component schemas (`ProblemSchema`, the
+ *   body of every error) and `ErrorCodes` / `FieldErrorCodes`;
+ * - `requests.generated.ts`: `RequestBody<'…'>` and `Query<'…'>`, the types of
+ *   each operation's body and query;
+ * - `contract.generated.ts`: re-exports all of them, plus `Schemas`, every
+ *   response schema by operation name.
  *
  * What comes from the contract, and from nowhere else:
  *
- * - `Endpoints`: method, path, path params, whether it requires a token, whether
- *   it requires an `Idempotency-Key`, and the success status of each operation;
- * - `Schemas`: one zod schema per successful response with a body, plus
- *   `Problem` (the body of every error);
+ * - the response schemas, plus `Problem` (the body of every error);
  * - `ErrorCodes` and `FieldErrorCodes`: the enums of `Problem`;
  * - `RequestBody<'…'>` and `Query<'…'>`: types of each operation's body and
  *   query, so the interactions don't write them by hand.
  *
- * The API is the single source of truth: if a path or a shape changes, the
- * suite finds out here and not halfway through a scenario.
+ * The API is the single source of truth: if a shape changes, the suite finds
+ * out here and not halfway through a scenario. The paths are not generated:
+ * they live in `src/api/paths.ts`, written by hand.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { env } from '../src/config/env';
 
 const SOURCE = resolve(process.cwd(), env.milaApiPath, 'docs/openapi.json');
-const TARGET = resolve(process.cwd(), 'src/screenplay/contract/contract.generated.ts');
+const TARGET_DIR = resolve(process.cwd(), 'src/screenplay/contract');
+const GENERATED = /\.generated\.ts$/;
+
+/**
+ * The domain of each operation, by the first segment of its path (after
+ * `/api/v1`). A new segment fails the sync until it is mapped here.
+ */
+const DOMAINS: Record<string, string> = {
+    auth: 'Auth',
+    me: 'Auth',
+    accounts: 'Account',
+    orders: 'Order',
+    portfolio: 'Portfolio',
+    transactions: 'Portfolio',
+    dashboard: 'Portfolio',
+    instruments: 'Market',
+    meta: 'Market',
+    _testing: 'Platform',
+    health: 'Platform',
+};
 const PREFIX = '/api/v1';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
@@ -217,14 +247,7 @@ const toTs = (schema: JsonSchema): string => {
 
 interface Endpoint {
     name: string;
-    method: string;
     path: string;
-    summary: string;
-    pathParams: string[];
-    auth: boolean;
-    idempotencyKey: boolean;
-    success: number;
-    statuses: number[];
     responseSchema: JsonSchema | undefined;
     bodySchema: JsonSchema | undefined;
     querySchema: JsonSchema | undefined;
@@ -255,16 +278,7 @@ const collect = (openapi: OpenApi): Endpoint[] => {
 
             endpoints.push({
                 name: operationName(method, path),
-                method: method.toUpperCase(),
                 path,
-                summary: (operation.summary ?? '').replace(/\s+/g, ' ').replace(/\*\//g, '*\\/'),
-                pathParams: [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!),
-                auth: (operation.security ?? []).length > 0,
-                idempotencyKey: parameters.some(
-                    (parameter) => parameter.in === 'header' && parameter.name === 'Idempotency-Key' && parameter.required === true,
-                ),
-                success,
-                statuses,
                 responseSchema: operation.responses[String(success)]?.content?.['application/json']?.schema,
                 bodySchema: operation.requestBody?.content?.['application/json']?.schema,
                 querySchema,
@@ -276,26 +290,31 @@ const collect = (openapi: OpenApi): Endpoint[] => {
 
 // ---------- render ----------
 
-const renderEndpoint = (endpoint: Endpoint): string =>
+const domainOf = (endpoint: Endpoint): string => {
+    const segment = endpoint.path.replace(PREFIX, '').split('/').find(Boolean) ?? '';
+    const domain = DOMAINS[segment];
+    if (domain === undefined) {
+        throw new Error(`${endpoint.path}: no domain for '${segment}'. Map it in DOMAINS (scripts/sync-contract.ts).`);
+    }
+    return domain;
+};
+
+const header = (openapi: OpenApi, what: string): string =>
     [
-        `/** ${endpoint.method} ${endpoint.path}${endpoint.summary ? ` — ${endpoint.summary}` : ''} */`,
-        `${endpoint.name}: {`,
-        indent(
-            [
-                `name: ${literal(endpoint.name)},`,
-                `method: ${literal(endpoint.method)},`,
-                `path: ${literal(endpoint.path)},`,
-                `pathParams: [${endpoint.pathParams.map(literal).join(', ')}],`,
-                `requiresToken: ${String(endpoint.auth)},`,
-                `requiresIdempotencyKey: ${String(endpoint.idempotencyKey)},`,
-                `successStatus: ${endpoint.success},`,
-                `statuses: [${endpoint.statuses.join(', ')}],`,
-            ].join('\n'),
-        ),
-        '},',
+        '/**',
+        ` * ${what}`,
+        ' *',
+        ' * GENERATED by `scripts/sync-contract.ts` from',
+        ' * `mila-invest-api/docs/openapi.json`. **Do not edit by hand.**',
+        ' * `npm run contract:sync` regenerates it, `npm run contract:check` fails if it is stale.',
+        ' *',
+        ` * ${openapi.info.title} ${openapi.info.version}.`,
+        ' */',
+        '/* eslint-disable */',
     ].join('\n');
 
-export const generate = (openapi: OpenApi): string => {
+/** The generated files, by file name. */
+export const generate = (openapi: OpenApi): Map<string, string> => {
     const endpoints = collect(openapi);
     const components = openapi.components?.schemas ?? {};
     const problem = components.Problem;
@@ -303,106 +322,128 @@ export const generate = (openapi: OpenApi): string => {
 
     const errorCodes = problem.properties.code?.enum ?? [];
     const fieldCodes = problem.properties.errors?.items?.properties?.code?.enum ?? [];
+    const componentNames = Object.keys(components).sort();
+    const files = new Map<string, string>();
+    const file = (name: string, ...blocks: string[]) => files.set(name, `${blocks.join('\n\n')}\n`);
 
-    const header = [
-        '/**',
-        ' * GENERATED by `scripts/sync-contract.ts` from',
-        ' * `mila-invest-api/docs/openapi.json`. **Do not edit by hand.**',
-        ' *',
-        ' * `npm run contract:sync` regenerates it, `npm run contract:check` fails if it is stale.',
-        ' *',
-        ` * ${openapi.info.title} ${openapi.info.version}: ${endpoints.length} operations.`,
-        ' */',
-        '/* eslint-disable */',
+    // ---------- common: shared components and error codes ----------
+    file(
+        'common.generated.ts',
+        header(openapi, 'The schemas every domain shares (`Problem`, the body of every error) and its error codes.'),
         "import { z } from 'zod';",
-    ].join('\n');
+        ...componentNames.map((name) => `export const ${name}Schema = ${toZod(components[name]!)};`),
+        [
+            'export const ErrorCodes = [',
+            indent(errorCodes.map((code) => `${literal(code)},`).join('\n')),
+            '] as const;',
+            'export type ErrorCode = (typeof ErrorCodes)[number];',
+            '',
+            'export const FieldErrorCodes = [',
+            indent(fieldCodes.map((code) => `${literal(code)},`).join('\n')),
+            '] as const;',
+            'export type FieldErrorCode = (typeof FieldErrorCodes)[number];',
+        ].join('\n'),
+    );
 
-    const componentBlocks = Object.keys(components)
-        .sort()
-        .map((name) => `export const ${name}Schema = ${toZod(components[name]!)};`);
-
-    const endpointsBlock = [
-        'export const Endpoints = {',
-        indent(endpoints.map(renderEndpoint).join('\n')),
-        '} as const;',
-        '',
-        'export type EndpointName = keyof typeof Endpoints;',
-        'export type Endpoint = (typeof Endpoints)[EndpointName];',
-    ].join('\n');
-
+    // ---------- one file per domain: its response schemas ----------
     const withResponse = endpoints.filter((endpoint) => endpoint.responseSchema !== undefined);
-    const schemasBlock = [
-        '/** The successful response body of each operation that returns one. */',
-        'export const Schemas = {',
-        indent(
+    const domains = [...new Set(withResponse.map(domainOf))].sort();
+    for (const domain of domains) {
+        const entries = withResponse
+            .filter((endpoint) => domainOf(endpoint) === domain)
+            .map((endpoint) => `${endpoint.name}: ${toZod(endpoint.responseSchema!)},`);
+        const body = entries.join('\n');
+        const used = componentNames.filter((name) => new RegExp(`\\b${name}Schema\\b`).test(body));
+        file(
+            `${domain.toLowerCase()}.generated.ts`,
+            header(openapi, `The successful response body of each ${domain} operation that returns one.`),
             [
-                ...withResponse.map((endpoint) => `${endpoint.name}: ${toZod(endpoint.responseSchema!)},`),
-                `/** The body of every error (\`application/problem+json\`). */`,
-                'Problem: ProblemSchema,',
+                "import { z } from 'zod';",
+                ...(used.length === 0 ? [] : [`import { ${used.map((name) => `${name}Schema`).join(', ')} } from './common.generated';`]),
             ].join('\n'),
-        ),
-        '} as const;',
-    ].join('\n');
+            [`export const ${domain}Responses = {`, indent(body), '} as const;'].join('\n'),
+        );
+    }
 
+    // ---------- requests: bodies and queries ----------
     const withBody = endpoints.filter((endpoint) => endpoint.bodySchema !== undefined);
-    const bodiesBlock = [
-        '/** The request body of each operation that accepts one. */',
-        'export interface RequestBodies {',
-        indent(withBody.map((endpoint) => `${endpoint.name}: ${toTs(endpoint.bodySchema!)};`).join('\n')),
-        '}',
-        '',
-        'export type RequestBody<N extends keyof RequestBodies> = RequestBodies[N];',
-    ].join('\n');
-
     const withQuery = endpoints.filter((endpoint) => endpoint.querySchema !== undefined);
-    const queriesBlock = [
-        '/** The query params of each operation that accepts any. */',
-        'export interface QueryParams {',
-        indent(withQuery.map((endpoint) => `${endpoint.name}: ${toTs(endpoint.querySchema!)};`).join('\n')),
-        '}',
-        '',
-        'export type Query<N extends keyof QueryParams> = QueryParams[N];',
-    ].join('\n');
+    file(
+        'requests.generated.ts',
+        header(openapi, 'The types of the request body and the query params of each operation.'),
+        [
+            '/** The request body of each operation that accepts one. */',
+            'export interface RequestBodies {',
+            indent(withBody.map((endpoint) => `${endpoint.name}: ${toTs(endpoint.bodySchema!)};`).join('\n')),
+            '}',
+            '',
+            'export type RequestBody<N extends keyof RequestBodies> = RequestBodies[N];',
+        ].join('\n'),
+        [
+            '/** The query params of each operation that accepts any. */',
+            'export interface QueryParams {',
+            indent(withQuery.map((endpoint) => `${endpoint.name}: ${toTs(endpoint.querySchema!)};`).join('\n')),
+            '}',
+            '',
+            'export type Query<N extends keyof QueryParams> = QueryParams[N];',
+        ].join('\n'),
+    );
 
-    const codesBlock = [
-        'export const ErrorCodes = [',
-        indent(errorCodes.map((code) => `${literal(code)},`).join('\n')),
-        '] as const;',
-        'export type ErrorCode = (typeof ErrorCodes)[number];',
-        '',
-        'export const FieldErrorCodes = [',
-        indent(fieldCodes.map((code) => `${literal(code)},`).join('\n')),
-        '] as const;',
-        'export type FieldErrorCode = (typeof FieldErrorCodes)[number];',
-    ].join('\n');
+    // ---------- the entry point ----------
+    const responses = domains.map((domain) => `${domain}Responses`);
+    file(
+        'contract.generated.ts',
+        header(openapi, `The contract's entry point: re-exports every generated file. ${endpoints.length} operations.`),
+        [
+            "import { ProblemSchema } from './common.generated';",
+            ...domains.map((domain) => `import { ${domain}Responses } from './${domain.toLowerCase()}.generated';`),
+        ].join('\n'),
+        [
+            "export * from './common.generated';",
+            "export * from './requests.generated';",
+            ...domains.map((domain) => `export * from './${domain.toLowerCase()}.generated';`),
+        ].join('\n'),
+        [
+            '/** Every successful response schema by operation name, plus `Problem`. */',
+            'export const Schemas = {',
+            indent([...responses.map((name) => `...${name},`), 'Problem: ProblemSchema,'].join('\n')),
+            '} as const;',
+        ].join('\n'),
+    );
 
-    return `${[header, ...componentBlocks, endpointsBlock, schemasBlock, bodiesBlock, queriesBlock, codesBlock].join('\n\n')}\n`;
+    return files;
 };
 
 const main = (): void => {
     const openapi = JSON.parse(readFileSync(SOURCE, 'utf8')) as OpenApi;
     const generated = generate(openapi);
+    const existing = readdirSync(TARGET_DIR).filter((name) => GENERATED.test(name));
+    const stale = existing.filter((name) => !generated.has(name));
 
     if (!process.argv.includes('--check')) {
-        writeFileSync(TARGET, generated);
-        console.log(`contract:sync — ${TARGET} regenerated from ${SOURCE}`);
+        for (const [name, content] of generated) writeFileSync(resolve(TARGET_DIR, name), content);
+        for (const name of stale) unlinkSync(resolve(TARGET_DIR, name));
+        console.log(`contract:sync — ${generated.size} files regenerated in ${TARGET_DIR} from ${SOURCE}`);
         return;
     }
 
-    let current = '';
-    try {
-        current = readFileSync(TARGET, 'utf8');
-    } catch {
-        // No committed file: counts as stale.
-    }
-    if (current === generated) {
+    const differing = [...generated].filter(([name, content]) => {
+        try {
+            return readFileSync(resolve(TARGET_DIR, name), 'utf8') !== content;
+        } catch {
+            return true; // Not committed: counts as stale.
+        }
+    });
+    if (differing.length === 0 && stale.length === 0) {
         console.log('contract:check — the contract is up to date.');
         return;
     }
     console.error(
         [
-            'contract:check — `src/screenplay/contract/contract.generated.ts` does not match',
+            'contract:check — the generated contract does not match',
             `  ${SOURCE}`,
+            ...differing.map(([name]) => `  differs: src/screenplay/contract/${name}`),
+            ...stale.map((name) => `  no longer generated: src/screenplay/contract/${name}`),
             'The API changed its contract. Run `npm run contract:sync`, review the diff and',
             'adjust the interactions and questions that use what changed.',
         ].join('\n'),

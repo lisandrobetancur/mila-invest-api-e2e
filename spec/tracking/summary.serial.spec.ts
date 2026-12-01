@@ -1,17 +1,6 @@
-import { Ensure, equals } from '@serenity-js/assertions';
-
 import { afterEach, describe, it } from '../../src/fixtures';
-import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { DashboardSummary } from '../../src/api/schemas';
-import { notes, TheResponse, TheResponseBody } from '../../src/screenplay/questions';
-import {
-    CreateTestUser,
-    RememberPortfolio,
-    RestoreControl,
-    StopClock,
-    ViewPortfolio,
-    ViewSummary,
-} from '../../src/screenplay/tasks';
+import { Caracteristica, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
+import { AccountSteps, ControlSteps, SummarySteps } from '../../src/screenplay/steps';
 
 /**
  * Serial: prices change minute by minute, so two back-to-back calls can land
@@ -20,29 +9,18 @@ import {
  */
 describe(Caracteristica('Resumen del inicio'), () => {
     afterEach(async ({ actorCalled }) => {
-        await actorCalled('Licho').attemptsTo(RestoreControl());
+        await actorCalled('Licho').attemptsTo(...ControlSteps.restored());
     });
 
     it(Escenario('el resumen del dashboard coincide con el portafolio', '@seguimiento', '@reloj'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Dado('que el reloj de la API está detenido en un miércoles de mercado', StopClock.at('2026-11-18T16:00:00Z')),
+            Dado('que el reloj de la API está detenido en un miércoles de mercado', ControlSteps.clockStoppedAt('2026-11-18T16:00:00Z')),
             Y(
                 '#actor tiene 2.000.000 COP, 3 ISA y 2 Credicorp',
-                CreateTestUser.withBalance('2000000', 'COP').andPosition('ISA-CO', 3).andPosition('BAP-PE', 2),
+                AccountSteps.withBalance('2000000', 'COP').andPosition('ISA-CO', 3).andPosition('BAP-PE', 2),
             ),
-            Y('vio su portafolio', ViewPortfolio(), RememberPortfolio()),
-            Cuando('abre el resumen del inicio', ViewSummary()),
-            Entonces(
-                'los totales son los mismos del portafolio',
-                Ensure.that(
-                    TheResponseBody.was<DashboardSummary>().portfolio_summary,
-                    equals(notes().get('portfolioSummary')),
-                ),
-            ),
-            Y(
-                'muestra sus 5 movimientos más recientes',
-                Ensure.that(TheResponse.countAt('recent_transactions'), equals(5)),
-            ),
+            Entonces('los totales del resumen del inicio deben ser los mismos del portafolio', SummarySteps.matchesThePortfolio()),
+            Y('el resumen debe mostrar sus 5 movimientos más recientes', SummarySteps.showsRecentTransactions(5)),
         );
     });
 });

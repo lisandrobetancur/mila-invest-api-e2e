@@ -31,10 +31,4 @@ export const ThePortfolio = {
                 await actor.answer(portfolio());
             return { base_currency, total_value, cash_value, invested_value, day_change, day_change_pct };
         }),
-
-    /** The `allocation` rows as `TYPE:value`. */
-    allocation: (): QuestionAdapter<string[]> =>
-        Question.about('the allocation of the portfolio', async (actor) =>
-            (await actor.answer(portfolio())).allocation.map((row) => `${row.type}:${row.value}`),
-        ),
 };

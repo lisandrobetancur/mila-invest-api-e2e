@@ -1,44 +1,28 @@
-import { Ensure, equals } from '@serenity-js/assertions';
-
 import { describe, it } from '../../src/fixtures';
-import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import type { Deposit } from '../../src/api/schemas';
-import { Amount, Balance, Count, TheResponseBody } from '../../src/screenplay/questions';
-import { hasFields, HttpStatus } from '../../src/screenplay/support';
-import { ApiRejects, CreateTestUser, MakeDeposit, ViewBalances } from '../../src/screenplay/tasks';
+import { Caracteristica, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
+import { AccountSteps, BalanceSteps, DepositSteps } from '../../src/screenplay/steps';
 
 describe(Caracteristica('Depositar dinero virtual'), () => {
     it(Escenario('un depósito sube el saldo, según la API y según la base', '@smoke', '@dinero'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Dado('que #actor tiene una cuenta sin saldo', CreateTestUser.withoutBalance()),
-            Cuando('deposita 1.500.000,50 COP', MakeDeposit.amount('1500000.50').in('COP')),
-            Entonces(
-                'la API registra el depósito',
-                Ensure.that(TheResponseBody.was<Deposit>(), hasFields({ type: 'DEPOSIT', currency: 'COP' })),
-                Ensure.that(Amount.of(TheResponseBody.was<Deposit>().amount), equals('1500000.50')),
-            ),
+            Dado('que #actor tiene una cuenta sin saldo', AccountSteps.withoutBalance()),
+            Entonces('el depósito de 1.500.000,50 COP debe quedar registrado', DepositSteps.isRegistered('1500000.50', 'COP')),
+            Y('su saldo disponible debe reflejarlo en la API', DepositSteps.availableBalanceIs('1500000.50', 'COP')),
             Y(
-                'su saldo disponible lo refleja en la API',
-                ViewBalances(),
-                Ensure.that(Amount.availableIn('COP'), equals('1500000.50')),
-            ),
-            Y(
-                'y en la base: la cuenta y una transacción de depósito',
-                Ensure.that(Balance.inDatabase('COP'), equals('1500000.50')),
-                Ensure.that(Count.ofTransactions('DEPOSIT'), equals(1)),
+                'la base debe tener la cuenta con ese saldo y una transacción de depósito',
+                DepositSteps.isRecordedInDatabase('1500000.50', 'COP'),
             ),
         );
     });
 
     it(Escenario('un monto grande conserva todos sus dígitos', '@dinero'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Dado('que #actor tiene una cuenta sin saldo', CreateTestUser.withoutBalance()),
-            Cuando('deposita el máximo permitido menos un centavo', MakeDeposit.amount('99999999.99').in('COP')),
+            Dado('que #actor tiene una cuenta sin saldo', AccountSteps.withoutBalance()),
             Entonces(
-                'la API devuelve el monto exacto, sin redondear',
-                Ensure.that(TheResponseBody.was<Deposit>(), hasFields({ amount: '99999999.99' })),
+                'el depósito del máximo permitido menos un centavo debe devolver el monto exacto, sin redondear',
+                DepositSteps.keepsExactAmount('99999999.99', 'COP'),
             ),
-            Y('la base guarda el mismo valor', Ensure.that(Balance.inDatabase('COP'), equals('99999999.99'))),
+            Y('la base debe guardar el mismo valor', BalanceSteps.isInDatabase('99999999.99', 'COP')),
         );
     });
 
@@ -53,14 +37,12 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
         for (const example of examples) {
             it(Escenario(`un monto ${example.reason} da ${example.field}`, '@dinero'), async ({ actorCalled }) => {
                 await actorCalled('Licho').attemptsTo(
-                    Dado('que #actor tiene una cuenta sin saldo', CreateTestUser.withoutBalance()),
-                    Cuando(`deposita ${example.amount} COP`, MakeDeposit.amount(example.amount).in('COP', HttpStatus.UnprocessableEntity)),
-                    Entonces('la API rechaza el monto', ApiRejects.with('VALIDATION_ERROR').inField('amount', example.field)),
-                    Y(
-                        'su saldo sigue en cero y no hay depósitos en la base',
-                        Ensure.that(Balance.inDatabase('COP'), equals('0.00')),
-                        Ensure.that(Count.ofTransactions('DEPOSIT'), equals(0)),
+                    Dado('que #actor tiene una cuenta sin saldo', AccountSteps.withoutBalance()),
+                    Entonces(
+                        `el depósito de ${example.amount} COP debe rechazarse por monto ${example.reason}`,
+                        DepositSteps.isRejected(example.amount, 'COP', 'VALIDATION_ERROR', { field: 'amount', code: example.field }),
                     ),
+                    Y('su saldo debe seguir en cero, sin depósitos en la base', DepositSteps.leftNoTrace('COP')),
                 );
             });
         }
@@ -72,13 +54,12 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
         for (const currency of ['USD', 'ARS']) {
             it(Escenario(`depositar en ${currency} se rechaza`, '@dinero'), async ({ actorCalled }) => {
                 await actorCalled('Licho').attemptsTo(
-                    Dado('que #actor tiene una cuenta', CreateTestUser.withoutBalance()),
-                    Cuando(`deposita 100 ${currency}`, MakeDeposit.amount('100').in(currency, HttpStatus.UnprocessableEntity)),
+                    Dado('que #actor tiene una cuenta', AccountSteps.withoutBalance()),
                     Entonces(
-                        'la API rechaza la moneda',
-                        ApiRejects.with('VALIDATION_ERROR').inField('currency', 'NOT_ALLOWED'),
+                        `el depósito de 100 ${currency} debe rechazarse por moneda no permitida`,
+                        DepositSteps.isRejected('100', currency, 'VALIDATION_ERROR', { field: 'currency', code: 'NOT_ALLOWED' }),
                     ),
-                    Y('no hay depósitos en la base', Ensure.that(Count.ofTransactions('DEPOSIT'), equals(0))),
+                    Y('no debe haber depósitos en la base', DepositSteps.noneWasRecorded()),
                 );
             });
         }

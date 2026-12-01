@@ -60,18 +60,20 @@ Todo tiene default; un `.env` (ver `.env.example`) lo pisa.
 ## Estructura de capas
 
 ```
-spec  →  tasks  →  interactions / questions  →  api/schemas  →  contract / database
+spec  →  steps  →  tasks / questions  →  interactions  →  api/schemas  →  contract / database
 ```
 
 | Capa | Dónde | Qué hace |
 |---|---|---|
-| **spec** | `spec/<capacidad>/` | los escenarios, en Gherkin: `Dado` / `Cuando` / `Entonces` |
+| **spec** | `spec/<capacidad>/` | los escenarios, en Gherkin: cada paso llama uno o más steps |
+| **steps** | `src/screenplay/steps/<capacidad>/` | un resultado de negocio: llama la tarea, las preguntas y hace las verificaciones |
 | **tasks** | `src/screenplay/tasks/` | mandan una petición y verifican su estado y su contenido; las `Remember…` guardan notas y las `Verify…InDatabase` miran la base |
-| **interactions** | `src/screenplay/interactions/Http.ts` | el protocolo: ruta, token, `Idempotency-Key` y validación del contrato en cada llamada |
+| **interactions** | `src/screenplay/interactions/api/` | el protocolo (`ApiCall`): ruta, token, `Idempotency-Key` y validación del contrato, según lo que pide cada task |
 | **questions** | `src/screenplay/questions/` | solo devuelven valores: `common` (estado y cuerpo), `api` (montos, errores, listados) y `db` (el único SQL) |
 | **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas |
 | **api/schemas** | `src/api/schemas/` | los contratos de las respuestas con nombre, por dominio, y sus tipos |
-| **contract** | `src/screenplay/contract/` | rutas y esquemas Zod **generados** desde el OpenAPI de la API |
+| **paths** | `src/api/paths.ts` | las rutas de la API, escritas a mano |
+| **contract** | `src/screenplay/contract/` | esquemas Zod (un archivo por dominio) y tipos **generados** desde el OpenAPI de la API |
 | **database** | `src/database/` | la conexión de solo lectura a PostgreSQL |
 
 El detalle está en [`docs/architecture.md`](docs/architecture.md).
@@ -84,9 +86,9 @@ pasos separados, el estado y el contenido.
 ```ts
 import { Task, the } from '@serenity-js/core';
 
-import type { Deposit } from '../../../api/schemas';
-import { Endpoints } from '../../contract/contract.generated';
-import { Http } from '../../interactions/Http';
+import { Paths } from '../../../api/paths';
+import { type Deposit, DepositSchema } from '../../../api/schemas';
+import { ApiCall } from '../../interactions/api';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
 import { ifHappyPath, verifyResponse } from '../common';
 
@@ -103,7 +105,13 @@ export const MakeDeposit = {
         ): Task =>
             Task.where(
                 the`#actor deposits ${amount} ${currency}`,
-                Http.post(Endpoints.postAccountsByCurrencyDeposits, { amount }, { pathParams: { currency } }),
+                ...ApiCall.post(Paths.accountDeposits)
+                    .withBody({ amount })
+                    .withPathParams({ currency })
+                    .authenticated()                                    // the actor's session token
+                    .withIdempotencyKey()                               // a new UUID
+                    .expecting(DepositSchema, HttpStatus.Created)       // the shape of a success
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),   // 1. status  2. content
             ),
     }),
@@ -132,11 +140,13 @@ Las reglas:
 
   ```ts
   export const RememberOrder = (): Task =>
-      Task.where(the`#actor remembers the order`, notes().set('lastOrder', TheResponseBody.parsedAs(OrderSchema)));
+      Task.where(the`#actor remembers the order`, notes().set('lastOrder', TheResponseBody.was(OrderSchema)));
   ```
 
-- **La ruta sale del contrato** (`Endpoints.…`). Una task no escribe URLs ni
-  headers.
+- **La ruta sale de `Paths`** (`src/api/paths.ts`, escrito a mano). Una task
+  no escribe URLs ni headers: le dice a `ApiCall` si va con token
+  (`.authenticated()`), si lleva `Idempotency-Key` (`.withIdempotencyKey()`) y
+  contra qué schema validar el éxito (`.expecting(…)`).
 - **La descripción va en inglés, con el tag `the`** y vocabulario de negocio.
 - **Las verificaciones en la base** siguen el mismo patrón, con
   `expectedRecord`: ver `tasks/persistence/persistence.ts`.
@@ -148,18 +158,37 @@ Una Question **solo devuelve un valor**; quien afirma es
 falta crear ninguna:
 
 ```ts
-Ensure.that(TheResponseBody.was<UserProfile>(), hasFields({ country: 'MX', base_currency: 'MXN' }))
-Ensure.that(TheResponseBody.was<UserProfile>().id, equals(Row.ofUser().id))
+Ensure.that(TheResponseBody.was(UserProfileSchema), hasFields({ country: 'MX', base_currency: 'MXN' }))
+Ensure.that(TheResponseBody.was(UserProfileSchema).id, equals(Row.ofUser().id))
 ```
 
-Se crea una Question propia solo en estos casos:
+Un listado también se lee así, con tipos: cuántos ítems tiene y qué valores
+trae un campo en cada uno.
 
-1. **Hay cálculo o transformación.** `Amount.sum(…)`, `ThePortfolio.positions()`,
-   `TheResponse.itemCount()`.
-2. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
+```ts
+Ensure.that(TheResponseBody.was(InstrumentListSchema).items.length, equals(5))
+Ensure.that(TheResponseBody.was(InstrumentListSchema).items.as((items) => items.map((item) => item.id)), equals(['ICOLCAP-CO']))
+```
+
+**Leer un campo nunca es motivo para crear una Question:** se usa
+`TheResponseBody.was(XSchema).campo` en el spec, y una constante arriba del spec
+si se repite (`const order = () => TheResponseBody.was(OrderSchema);`).
+
+Se crea una Question propia solo cuando **recuperar el valor tiene
+complejidad**:
+
+1. **Busca algo dentro de la respuesta.** `ThePortfolio.positionIn('ISA-CO')`,
+   que además falla con un mensaje claro si no lo encuentra.
+2. **Transforma la respuesta a otra forma**, por ejemplo para compararla con
+   la base. `ThePortfolio.positions()` da `'ISA-CO:3'`, el mismo formato que
+   `Rows.ofPositions()`.
+3. **Calcula.** `Amount.sum(…)`, `Amount.minus(…)`.
+4. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
    (`Row`, `Count`, `Balance`).
-3. **La misma lectura se repite 3 veces o más.** Antes de eso, una constante
-   en el spec alcanza: `const order = () => TheResponseBody.was<Order>();`.
+
+Y aun así, solo si **se reutiliza**: una búsqueda o transformación que aparece
+en un solo spec va en ese spec, con `.as(…)`. Un método de una Question que
+ningún spec usa se borra.
 
 ## El reporte
 

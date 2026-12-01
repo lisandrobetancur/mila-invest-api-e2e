@@ -1,9 +1,9 @@
-import { type PerformsActivities, Task } from '@serenity-js/core';
+import { type AnswersQuestions, type PerformsActivities, Task, type UsesAbilities } from '@serenity-js/core';
 
+import { Paths } from '../../../api/paths';
 import { type TestUser, TestUserSchema } from '../../../api/schemas';
-import { Endpoints } from '../../contract/contract.generated';
-import { Http } from '../../interactions/Http';
-import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
+import { ApiCall } from '../../interactions/api';
+import { type ExpectedResponse, hasFields, HttpStatus, type StatusCode } from '../../support';
 import { ifHappyPath, RememberSession, verifyResponse } from '../common';
 import { type CountryCode, type CurrencyCode, unique } from './data';
 
@@ -16,7 +16,7 @@ interface InitialPosition {
  * Creates the scenario's user with `POST /_testing/users`: custom balances and
  * positions, loaded by the ledger as fee-free deposits and buys. Verifies the
  * 201 and that the user belongs to the requested country, and then
- * `RememberSession` leaves their id, email, password and tokens in the notes.
+ * It leaves their id, email, password and tokens in the notes (`RememberSession`), out of the report.
  *
  * Each scenario creates its own and asserts only on it: that is what allows
  * running the suite in parallel against a single database.
@@ -39,7 +39,7 @@ export class CreateTestUser extends Task {
         private readonly country: CountryCode,
         private readonly balances: Partial<Record<CurrencyCode, string>>,
         private readonly positions: readonly InitialPosition[],
-        private readonly expectedStatus: number = HttpStatus.Created,
+        private readonly expectedStatus: StatusCode = HttpStatus.Created,
         private readonly expectedResponse: ExpectedResponse | undefined = ifHappyPath(
             expectedStatus,
             HttpStatus.Created,
@@ -65,23 +65,29 @@ export class CreateTestUser extends Task {
     }
 
     /** A status and content other than the happy-path ones. Goes at the end of the chain. */
-    expecting(expectedStatus: number, expectedResponse?: ExpectedResponse): CreateTestUser {
+    expecting(expectedStatus: StatusCode, expectedResponse?: ExpectedResponse): CreateTestUser {
         return new CreateTestUser(this.country, this.balances, this.positions, expectedStatus, expectedResponse);
     }
 
-    override async performAs(actor: PerformsActivities): Promise<void> {
+    override async performAs(actor: PerformsActivities & UsesAbilities & AnswersQuestions): Promise<void> {
         const password = unique.password();
         await actor.attemptsTo(
-            Http.post(Endpoints.postTestingUsers, {
-                password,
-                full_name: 'Licho Test',
-                country: this.country,
-                balances: this.balances,
-                positions: [...this.positions],
-            }),
+            ...ApiCall.post(Paths.testingUsers)
+                .withBody({
+                    password,
+                    full_name: 'Licho Test',
+                    country: this.country,
+                    balances: this.balances,
+                    positions: [...this.positions],
+                })
+                .expecting(TestUserSchema, HttpStatus.Created)
+                .send(),
             ...verifyResponse(this.expectedStatus, this.expectedResponse),
-            ...(this.expectedStatus === HttpStatus.Created ? [RememberSession(password, TestUserSchema)] : []),
         );
+        if (this.expectedStatus === HttpStatus.Created) {
+            // Taken directly: the notes don't show up in the report.
+            await RememberSession(password, TestUserSchema).performAs(actor);
+        }
     }
 
     private static describe(

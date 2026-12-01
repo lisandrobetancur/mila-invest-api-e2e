@@ -14,7 +14,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
  * objects:
  *
  * ```ts
- * Ensure.that(TheResponseBody.was(), hasFields({ status: 'FILLED', instrument: { id: 'ISA-CO' } }))
+ * Ensure.that(TheResponseBody.was(OrderSchema), hasFields({ status: 'FILLED', instrument: { id: 'ISA-CO' } }))
  * ```
  *
  * It doesn't ship with Serenity/JS: it's built from `and`, `property` and

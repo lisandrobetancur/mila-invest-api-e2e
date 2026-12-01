@@ -10,7 +10,7 @@ contaría una persona del negocio, y todo lo que huele a HTTP o a SQL vive lo
 más abajo posible.
 
 ```
-spec  →  tasks  →  interactions / questions  →  api/schemas  →  contract / database
+spec  →  steps  →  tasks / questions  →  interactions  →  api/schemas  →  contract / database
 ```
 
 Cada flecha es "puede importar". Al revés, nunca. El lint lo hace cumplir en
@@ -18,7 +18,8 @@ Cada flecha es "puede importar". Al revés, nunca. El lint lo hace cumplir en
 
 | Capa | Dónde | Qué sabe | Qué no sabe |
 |---|---|---|---|
-| **spec** | `spec/<capacidad>/<feature>.spec.ts` | el dominio: registrarse, comprar, depositar | rutas, headers, SQL, números de estado |
+| **spec** | `spec/<capacidad>/<feature>.spec.ts` | el Gherkin de negocio: cada paso llama uno o más steps | tareas, preguntas, aserciones, rutas, SQL |
+| **steps** | `src/screenplay/steps/<capacidad>/` | un resultado de negocio: consume (tareas, preguntas) y verifica | el texto del Gherkin |
 | **tasks** | `src/screenplay/tasks/` | pasos del dominio, componibles, que verifican su estado y su contenido | axios, headers, URLs, tablas |
 | **interactions** | `src/screenplay/interactions/` | **todo** lo de HTTP: token, `Idempotency-Key`, validación de la forma | el dominio |
 | **questions/common** | `src/screenplay/questions/common/` | el estado y el cuerpo de la última respuesta, para cualquier endpoint | el dominio |
@@ -26,7 +27,8 @@ Cada flecha es "puede importar". Al revés, nunca. El lint lo hace cumplir en
 | **questions/db** | `src/screenplay/questions/db/` | el **único** SQL de la suite, de lectura, parametrizado | HTTP |
 | **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas | el dominio |
 | **api/schemas** | `src/api/schemas/` | los contratos de las respuestas con nombre, por dominio, y sus tipos | cómo se generan |
-| **contract** | `src/screenplay/contract/contract.generated.ts` | rutas, esquemas zod y tipos, tal cual el OpenAPI | todo lo demás |
+| **paths** | `src/api/paths.ts` | las rutas de la API, escritas a mano | qué pide cada ruta |
+| **contract** | `src/screenplay/contract/*.generated.ts` | esquemas zod (un archivo por dominio) y tipos, tal cual el OpenAPI | todo lo demás |
 | **database** | `src/database/` | cómo abrir y cerrar una conexión, por adaptador | qué se consulta |
 
 ## Las piezas
@@ -57,44 +59,78 @@ La única extensión del `test` de `@serenity-js/playwright-test`:
 en **solo lectura**. Otro motor = otro adaptador, nombrado en
 `database/index.ts`.
 
-### `src/screenplay/contract/contract.generated.ts`
+### `src/screenplay/contract/`
 
 **Generado** por `scripts/sync-contract.ts` desde
-`mila-invest-api/docs/openapi.json`; no se edita a mano.
+`mila-invest-api/docs/openapi.json`; no se edita a mano. Un archivo por
+dominio, para que ninguno crezca con toda la API:
 
-- `Endpoints`: método, ruta, parámetros de ruta, si pide token, si exige
-  `Idempotency-Key`, estado de éxito y estados posibles de cada operación.
-- `Schemas`: un esquema zod por respuesta exitosa, más `Problem`.
-- `RequestBody<'…'>` y `Query<'…'>`: los tipos de cuerpo y query.
-- `ErrorCodes` y `FieldErrorCodes`.
+| Archivo | Qué tiene |
+|---|---|
+| `auth`, `account`, `order`, `portfolio`, `market`, `platform` `.generated.ts` | `<Dominio>Responses`: un esquema zod por respuesta exitosa de las operaciones de ese dominio |
+| `common.generated.ts` | `ProblemSchema` (el cuerpo de todo error), `ErrorCodes` y `FieldErrorCodes` |
+| `requests.generated.ts` | `RequestBody<'…'>` y `Query<'…'>`: los tipos de cuerpo y query |
+| `contract.generated.ts` | reexporta todo, más `Schemas` (cada esquema por nombre de operación) |
 
-`npm run contract:check` corre en CI: si la API cambia una ruta o una forma,
-la suite se entera ahí y no a mitad de un escenario.
+El dominio de cada operación sale del primer segmento de su ruta (`DOMAINS` en
+el script). Una ruta con un segmento nuevo hace fallar el sync hasta que se lo
+asigna a un dominio.
 
-### `src/screenplay/interactions/Http.ts`
+`npm run contract:check` corre en CI: si la API cambia una forma, la suite se
+entera ahí y no a mitad de un escenario. Las rutas no se generan: viven en
+`src/api/paths.ts`, y un cambio de ruta se descubre cuando falla el escenario.
 
-El protocolo. `Http.get(Endpoints.getMe)` y
-`Http.post(Endpoints.postOrders, body)`:
+### `src/screenplay/interactions/api/`
 
-1. arman la ruta desde el contrato (`{ pathParams: { id } }`);
-2. ponen `Authorization: Bearer …` si la operación lo pide y el actor tiene
-   sesión, e `Idempotency-Key` si el contrato la exige;
-3. después de responder, **validan la forma**: un éxito contra su esquema y un
-   error contra `Problem`. Si la API cambia la forma de una respuesta, falla
-   el paso que la pidió, con una línea por campo.
+El protocolo. `ApiCall` recibe una ruta de `Paths` y, con métodos encadenados,
+lo que esa ruta necesita:
 
-`Http` **no** verifica el estado ni el contenido: eso lo hace cada tarea, con
+```ts
+ApiCall.post(Paths.orders)
+    .withBody(body)
+    .authenticated()
+    .withIdempotencyKey()
+    .expecting(OrderSchema, HttpStatus.Created)
+    .send()
+```
+
+| Archivo | Qué hace |
+|---|---|
+| `ApiCall.ts` | el builder (`get`, `post`, `put`, `patch`, `delete` y los `with…()`) y `send()` |
+| `CallSpec.ts` | los tipos: la llamada descrita, y los nombres entre llaves de una ruta |
+| `request.ts` | arma la ruta y los headers |
+| `shape.ts` | valida la forma de la respuesta |
+
+1. arma la ruta con `.withPathParams({ id })`: el tipo solo acepta los nombres
+   entre llaves de esa ruta, y falla si falta uno o si sobra uno;
+2. pone `Content-Type` solo si hay cuerpo, `Authorization: Bearer …` si la
+   task pide `.authenticated()` y el actor tiene sesión (o el token de
+   `.authenticatedWith(…)`, tal cual), e `Idempotency-Key` si la task pide
+   `.withIdempotencyKey()`;
+3. después de responder, **valida la forma** con un solo `Ensure`: un éxito
+   (el estado de `.expecting`) contra su schema, y todo error contra `Problem`. Si la API
+   cambia la forma de una respuesta, falla el paso que la pidió, con una línea
+   por campo.
+
+`send()` devuelve una **lista** (el envío y la validación), que la tarea
+esparce (`...ApiCall.post(…)…send()`): así el reporte no agrega un nivel por la
+llamada.
+
+Es **inmutable**: cada método devuelve un `ApiCall` nuevo, así que una llamada
+guardada en una constante se puede reutilizar sin que los cambios se filtren.
+
+`ApiCall` **no** verifica el estado ni el contenido: eso lo hace cada tarea, con
 su `expectedStatus` y su `expectedResponse`.
 
 ### `src/api/schemas/`
 
 Los contratos de las respuestas **con nombre**, un archivo por dominio
 (`AuthSchemas`, `OrderSchemas`, `PortfolioSchemas`…) más `ApiErrorSchema`.
-Ninguno se escribe a mano: cada uno apunta al esquema generado y exporta su
-tipo.
+Ninguno se escribe a mano: cada uno apunta al esquema generado de su dominio y
+exporta su tipo.
 
 ```ts
-export const OrderSchema = Schemas.postOrders;
+export const OrderSchema = OrderResponses.postOrders;
 export type Order = z.infer<typeof OrderSchema>;
 ```
 
@@ -118,23 +154,23 @@ Una pregunta **solo devuelve un valor**. Ninguna afirma: quien afirma es
 `Ensure.that(question, expectation)`.
 
 - `common/TheResponseStatus`: `was()`, el estado de la última respuesta.
-- `common/TheResponseBody`: `was<T>()` (el cuerpo, tipado), `parsedAs(schema)`
-  (el cuerpo validado contra un esquema, para guardarlo en las notas) y
-  `contractViolations(name, schema)`.
+- `common/TheResponseBody`: `was(schema)` (el cuerpo validado y tipado con un
+  esquema de Zod; falla si no lo cumple, y sirve para afirmar, leer un campo o
+  guardarlo en las notas) y `contractViolations(name, schema)`.
 - `api/Amount`: montos con `Decimal`, nunca `number`. Devuelven la forma
   canónica (`"45040.00"`), así que se comparan con `equals`.
 - `api/Errors`: `TheApiError.code()`, `fieldErrors()` y el mapa
   código → estado.
 - `api/Portfolio`: `ThePortfolio.positionIn('ISA-CO')`, `positions()`, `summary()`.
-- `api/Response`: `TheResponse.itemCount()`, `countAt('points')` y
-  `valuesOf('id')`, para los listados.
 - `db`: `Row.ofUser()`, `Row.ofLastOrder()`, `Rows.ofPositions()`,
   `Count.ofOrders()`, `Exists.positionIn(…)`, `Balance.inDatabase('COP')`.
   Todas sobre los datos **del actor** (su `userId` en las notas). `Row`
   exige que la fila exista; `OptionalRow` devuelve la fila o `null`.
 
 Para leer un campo de la respuesta no se crea una pregunta: se usa el cuerpo
-tipado, `TheResponseBody.was<Order>().total`. Cuándo sí conviene crear una
+tipado, `TheResponseBody.was(OrderSchema).total`. Un listado, igual:
+`.items.length` para contar y `.items.as((items) => items.map(…))` para los
+valores de un campo. Cuándo sí conviene crear una
 está en el [README](../README.md#cuándo-crear-una-question-específica).
 
 ### `src/screenplay/tasks/`
@@ -204,10 +240,11 @@ El detalle de por qué es posible está en
 |---|---|
 | un escenario nuevo | solo `spec/` (y si falta un paso, una tarea) |
 | un paso de dominio nuevo | `src/screenplay/tasks/<capacidad>/` |
-| leer un valor nuevo de la respuesta | nada: `TheResponseBody.was<T>()` con el tipo de `src/api/schemas/` |
+| leer un valor nuevo de la respuesta | nada: `TheResponseBody.was(XSchema)` con el schema de `src/api/schemas/` |
 | un cálculo o una transformación sobre la respuesta | `src/screenplay/questions/api/` |
 | guardar un dato para un paso posterior | una tarea `Remember…` en `src/screenplay/tasks/common.ts` |
 | verificar algo nuevo en la base | `src/screenplay/questions/db/` (el SQL va ahí y solo ahí) |
-| algo del protocolo HTTP | `src/screenplay/interactions/Http.ts` + una nota en `api-notes.md` |
-| rutas o esquemas nuevos de la API | `npm run contract:sync`, y su nombre en `src/api/schemas/` |
+| algo del protocolo HTTP | `src/screenplay/interactions/api/` + una nota en `api-notes.md` |
+| una ruta nueva de la API | `src/api/paths.ts` |
+| esquemas nuevos de la API | `npm run contract:sync`, y su nombre en `src/api/schemas/` |
 | otra base u otro motor | `src/database/` (un adaptador) |

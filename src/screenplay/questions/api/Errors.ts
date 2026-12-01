@@ -2,13 +2,14 @@ import { Question, type QuestionAdapter } from '@serenity-js/core';
 import { LastResponse } from '@serenity-js/rest';
 
 import { type ErrorCode, Schemas } from '../../contract/contract.generated';
+import type { StatusCode } from '../../support';
 
 /**
  * The HTTP status of each error code (table §7.3 of
  * `mila-invest-api/docs/api-contract.md`). The OpenAPI declares the codes but
  * doesn't tie them to a status: if the API changes one, change it here.
  */
-export const StatusOfErrorCode: Readonly<Record<ErrorCode, number>> = {
+export const StatusOfErrorCode: Readonly<Record<ErrorCode, StatusCode>> = {
     VALIDATION_ERROR: 422,
     AUTH_INVALID_CREDENTIALS: 401,
     AUTH_EMAIL_TAKEN: 409,

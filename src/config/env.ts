@@ -34,7 +34,7 @@ const readOptionalNumber = (name: string): number | undefined => {
 };
 
 export const env = {
-    /** Base URL of the API under test, without `/api/v1` (the contract paths already include it). */
+    /** Base URL of the API under test, without `/api/v1` (the paths in `Paths` already include it). */
     baseUrl: read('BASE_URL', 'http://localhost:8000'),
 
     /** The API's database: the suite only reads it, with a read-only session. */
