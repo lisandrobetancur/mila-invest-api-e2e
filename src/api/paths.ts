@@ -1,9 +1,9 @@
 /**
  * Every API path the suite calls, written by hand. Path params go in braces
- * (`{id}`) and `Http` fills them from `pathParams`.
+ * (`{id}`) and `ApiCall` fills them from `withPathParams`.
  *
- * Each task says in its `Http` call what the path needs (`auth`,
- * `idempotencyKey`) and which schema the response must satisfy.
+ * Each task says in its `ApiCall` what the path needs (`authenticated()`,
+ * `withIdempotencyKey()`) and which schema the response must satisfy (`expecting`).
  */
 export const Paths = {
     health: '/health',

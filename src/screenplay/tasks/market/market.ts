@@ -3,7 +3,7 @@ import { type Answerable, Question, Task, the } from '@serenity-js/core';
 import { Paths } from '../../../api/paths';
 import { InstrumentDetailSchema, InstrumentListSchema, PriceHistorySchema } from '../../../api/schemas';
 import type { Query } from '../../contract/contract.generated';
-import { Http } from '../../interactions/Http';
+import { ApiCall } from '../../interactions/api';
 import { notes } from '../../notes/SessionNotes';
 import { type ExpectedResponse, HttpStatus } from '../../support';
 import { verifyResponse } from '../common';
@@ -20,12 +20,11 @@ const listInstruments = (
 ): Task =>
     Task.where(
         description,
-        Http.get(Paths.instruments, {
-            query,
-            auth: true,
-            schema: InstrumentListSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.get(Paths.instruments)
+            .withQueryParams(query)
+            .authenticated()
+            .expecting(InstrumentListSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -58,12 +57,11 @@ export const ViewInstrument = {
     withId: (id: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor views the details of ${id}`,
-            Http.get(Paths.instrumentById, {
-                pathParams: { id },
-                auth: true,
-                schema: InstrumentDetailSchema,
-                successStatus: HttpStatus.OK,
-            }),
+            ApiCall.get(Paths.instrumentById)
+                .withPathParams({ id })
+                .authenticated()
+                .expecting(InstrumentDetailSchema, HttpStatus.OK)
+                .send(),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
@@ -73,26 +71,24 @@ export const ViewPrices = {
         inRange: (range: Range, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor views the prices of ${id} over ${range}`,
-                Http.get(Paths.instrumentPrices, {
-                    pathParams: { id },
-                    query: { range },
-                    auth: true,
-                    schema: PriceHistorySchema,
-                    successStatus: HttpStatus.OK,
-                }),
+                ApiCall.get(Paths.instrumentPrices)
+                    .withPathParams({ id })
+                    .withQueryParams({ range })
+                    .authenticated()
+                    .expecting(PriceHistorySchema, HttpStatus.OK)
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
         /** A range the contract does not allow. */
         inInvalidRange: (range: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor asks for the prices of ${id} over ${range}`,
-                Http.get(Paths.instrumentPrices, {
-                    pathParams: { id },
-                    query: { range },
-                    auth: true,
-                    schema: PriceHistorySchema,
-                    successStatus: HttpStatus.OK,
-                }),
+                ApiCall.get(Paths.instrumentPrices)
+                    .withPathParams({ id })
+                    .withQueryParams({ range })
+                    .authenticated()
+                    .expecting(PriceHistorySchema, HttpStatus.OK)
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
     }),

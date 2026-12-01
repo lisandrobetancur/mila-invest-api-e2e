@@ -71,30 +71,42 @@ en **solo lectura**. Otro motor = otro adaptador, nombrado en
 entera ahí y no a mitad de un escenario. Las rutas no se generan: viven en
 `src/api/paths.ts`, y un cambio de ruta se descubre cuando falla el escenario.
 
-### `src/screenplay/interactions/Http.ts`
+### `src/screenplay/interactions/api/`
 
-El protocolo. Recibe una ruta de `Paths` y lo que esa ruta necesita:
+El protocolo. `ApiCall` recibe una ruta de `Paths` y, con métodos encadenados,
+lo que esa ruta necesita:
 
 ```ts
-Http.post(Paths.orders, body, {
-    auth: true,
-    idempotencyKey: true,
-    schema: OrderSchema,
-    successStatus: HttpStatus.Created,
-})
+ApiCall.post(Paths.orders)
+    .withBody(body)
+    .authenticated()
+    .withIdempotencyKey()
+    .expecting(OrderSchema, HttpStatus.Created)
+    .send()
 ```
 
-1. arma la ruta con `pathParams` (`{ pathParams: { id } }`); el tipo sabe qué
-   nombres van entre llaves en cada ruta;
-2. pone `Authorization: Bearer …` si la task pide `auth: true` y el actor
-   tiene sesión (o el `token` que la task pase, tal cual), e
-   `Idempotency-Key` si la task pide `idempotencyKey`;
-3. después de responder, **valida la forma**: un éxito (`successStatus`)
-   contra el `schema` de la task, y todo error contra `Problem`. Si la API
+| Archivo | Qué hace |
+|---|---|
+| `ApiCall.ts` | el builder (`get`, `post`, `put`, `patch`, `delete` y los `with…()`) y `send()` |
+| `CallSpec.ts` | los tipos: la llamada descrita, y los nombres entre llaves de una ruta |
+| `request.ts` | arma la ruta y los headers |
+| `shape.ts` | valida la forma de la respuesta |
+
+1. arma la ruta con `.withPathParams({ id })`: el tipo solo acepta los nombres
+   entre llaves de esa ruta, y falla si falta uno o si sobra uno;
+2. pone `Content-Type` solo si hay cuerpo, `Authorization: Bearer …` si la
+   task pide `.authenticated()` y el actor tiene sesión (o el token de
+   `.authenticatedWith(…)`, tal cual), e `Idempotency-Key` si la task pide
+   `.withIdempotencyKey()`;
+3. después de responder, **valida la forma**: un éxito (el estado de
+   `.expecting`) contra su schema, y todo error contra `Problem`. Si la API
    cambia la forma de una respuesta, falla el paso que la pidió, con una línea
    por campo.
 
-`Http` **no** verifica el estado ni el contenido: eso lo hace cada tarea, con
+Es **inmutable**: cada método devuelve un `ApiCall` nuevo, así que una llamada
+guardada en una constante se puede reutilizar sin que los cambios se filtren.
+
+`ApiCall` **no** verifica el estado ni el contenido: eso lo hace cada tarea, con
 su `expectedStatus` y su `expectedResponse`.
 
 ### `src/api/schemas/`
@@ -219,7 +231,7 @@ El detalle de por qué es posible está en
 | un cálculo o una transformación sobre la respuesta | `src/screenplay/questions/api/` |
 | guardar un dato para un paso posterior | una tarea `Remember…` en `src/screenplay/tasks/common.ts` |
 | verificar algo nuevo en la base | `src/screenplay/questions/db/` (el SQL va ahí y solo ahí) |
-| algo del protocolo HTTP | `src/screenplay/interactions/Http.ts` + una nota en `api-notes.md` |
+| algo del protocolo HTTP | `src/screenplay/interactions/api/` + una nota en `api-notes.md` |
 | una ruta nueva de la API | `src/api/paths.ts` |
 | esquemas nuevos de la API | `npm run contract:sync`, y su nombre en `src/api/schemas/` |
 | otra base u otro motor | `src/database/` (un adaptador) |

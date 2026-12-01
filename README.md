@@ -67,7 +67,7 @@ spec  →  tasks  →  interactions / questions  →  api/schemas  →  contract
 |---|---|---|
 | **spec** | `spec/<capacidad>/` | los escenarios, en Gherkin: `Dado` / `Cuando` / `Entonces` |
 | **tasks** | `src/screenplay/tasks/` | mandan una petición y verifican su estado y su contenido; las `Remember…` guardan notas y las `Verify…InDatabase` miran la base |
-| **interactions** | `src/screenplay/interactions/Http.ts` | el protocolo: ruta, token, `Idempotency-Key` y validación del contrato, según lo que pide cada task |
+| **interactions** | `src/screenplay/interactions/api/` | el protocolo (`ApiCall`): ruta, token, `Idempotency-Key` y validación del contrato, según lo que pide cada task |
 | **questions** | `src/screenplay/questions/` | solo devuelven valores: `common` (estado y cuerpo), `api` (montos, errores, listados) y `db` (el único SQL) |
 | **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas |
 | **api/schemas** | `src/api/schemas/` | los contratos de las respuestas con nombre, por dominio, y sus tipos |
@@ -87,7 +87,7 @@ import { Task, the } from '@serenity-js/core';
 
 import { Paths } from '../../../api/paths';
 import { type Deposit, DepositSchema } from '../../../api/schemas';
-import { Http } from '../../interactions/Http';
+import { ApiCall } from '../../interactions/api';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
 import { ifHappyPath, verifyResponse } from '../common';
 
@@ -104,13 +104,13 @@ export const MakeDeposit = {
         ): Task =>
             Task.where(
                 the`#actor deposits ${amount} ${currency}`,
-                Http.post(Paths.accountDeposits, { amount }, {
-                    pathParams: { currency },
-                    auth: true,                                         // the actor's session token
-                    idempotencyKey: true,                               // a new UUID
-                    schema: DepositSchema,                              // the shape of a success
-                    successStatus: HttpStatus.Created,
-                }),
+                ApiCall.post(Paths.accountDeposits)
+                    .withBody({ amount })
+                    .withPathParams({ currency })
+                    .authenticated()                                    // the actor's session token
+                    .withIdempotencyKey()                               // a new UUID
+                    .expecting(DepositSchema, HttpStatus.Created)       // the shape of a success
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),   // 1. status  2. content
             ),
     }),
@@ -143,8 +143,9 @@ Las reglas:
   ```
 
 - **La ruta sale de `Paths`** (`src/api/paths.ts`, escrito a mano). Una task
-  no escribe URLs ni headers: le dice a `Http` si va con token (`auth`), si
-  lleva `Idempotency-Key` y contra qué schema validar el éxito.
+  no escribe URLs ni headers: le dice a `ApiCall` si va con token
+  (`.authenticated()`), si lleva `Idempotency-Key` (`.withIdempotencyKey()`) y
+  contra qué schema validar el éxito (`.expecting(…)`).
 - **La descripción va en inglés, con el tag `the`** y vocabulario de negocio.
 - **Las verificaciones en la base** siguen el mismo patrón, con
   `expectedRecord`: ver `tasks/persistence/persistence.ts`.

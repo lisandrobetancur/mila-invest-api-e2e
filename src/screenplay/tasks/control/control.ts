@@ -11,7 +11,7 @@ import { type Answerable, Question, Task, the } from '@serenity-js/core';
 
 import { Paths } from '../../../api/paths';
 import { ClockSchema, FrozenPriceSchema, MarketOverrideSchema } from '../../../api/schemas';
-import { Http } from '../../interactions/Http';
+import { ApiCall } from '../../interactions/api';
 import { type ExpectedResponse, HttpStatus } from '../../support';
 import { verifyResponse } from '../common';
 import type { CountryCode } from '../setup/data';
@@ -26,10 +26,10 @@ const setClock = (
 ): Task =>
     Task.where(
         description,
-        Http.post(Paths.testingClock, Question.fromObject({ now: instant }), {
-            schema: ClockSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.post(Paths.testingClock)
+            .withBody(Question.fromObject({ now: instant }))
+            .expecting(ClockSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -55,11 +55,11 @@ export const FreezePrice = {
         at: (price: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor freezes the price of ${instrument} at ${price}`,
-                Http.post(Paths.testingPricesByInstrumentId, { price }, {
-                    pathParams: { instrument_id: instrument },
-                    schema: FrozenPriceSchema,
-                    successStatus: HttpStatus.OK,
-                }),
+                ApiCall.post(Paths.testingPricesByInstrumentId)
+                    .withBody({ price })
+                    .withPathParams({ instrument_id: instrument })
+                    .expecting(FrozenPriceSchema, HttpStatus.OK)
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
     }),
@@ -69,11 +69,11 @@ export const ReleasePrice = {
     of: (instrument: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor releases the price of ${instrument}`,
-            Http.post(Paths.testingPricesByInstrumentId, { price: null }, {
-                pathParams: { instrument_id: instrument },
-                schema: FrozenPriceSchema,
-                successStatus: HttpStatus.OK,
-            }),
+            ApiCall.post(Paths.testingPricesByInstrumentId)
+                .withBody({ price: null })
+                .withPathParams({ instrument_id: instrument })
+                .expecting(FrozenPriceSchema, HttpStatus.OK)
+                .send(),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
@@ -87,11 +87,11 @@ const forceMarket = (
 ): Task =>
     Task.where(
         `#actor makes the ${country} market ${how}`,
-        Http.post(Paths.testingMarketByCountry, { always_open: alwaysOpen }, {
-            pathParams: { country },
-            schema: MarketOverrideSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.post(Paths.testingMarketByCountry)
+            .withBody({ always_open: alwaysOpen })
+            .withPathParams({ country })
+            .expecting(MarketOverrideSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -109,7 +109,8 @@ export const ForceMarket = {
 export const ResetData = (expectedStatus: number = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor resets the API data`,
-        Http.post(Paths.testingReset),
+        ApiCall.post(Paths.testingReset)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 

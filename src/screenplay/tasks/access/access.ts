@@ -2,7 +2,7 @@ import { type Answerable, Question, Task, the } from '@serenity-js/core';
 
 import { Paths } from '../../../api/paths';
 import { LoginResponseSchema, RefreshResponseSchema, type RegisterResponse, RegisterResponseSchema, UserProfileSchema } from '../../../api/schemas';
-import { Http } from '../../interactions/Http';
+import { ApiCall } from '../../interactions/api';
 import { notes } from '../../notes/SessionNotes';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
 import { ifHappyPath, verifyResponse } from '../common';
@@ -44,10 +44,10 @@ export const SignUp = {
     ): Task =>
         Task.where(
             the`#actor registers an account as ${data.email} (${data.country}, ${data.document_type})`,
-            Http.post(Paths.authRegister, data, {
-                schema: RegisterResponseSchema,
-                successStatus: HttpStatus.Created,
-            }),
+            ApiCall.post(Paths.authRegister)
+                .withBody(data)
+                .expecting(RegisterResponseSchema, HttpStatus.Created)
+                .send(),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
@@ -61,10 +61,10 @@ const signIn = (
 ): Task =>
     Task.where(
         description,
-        Http.post(Paths.authLogin, Question.fromObject({ email, password }), {
-            schema: LoginResponseSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.post(Paths.authLogin)
+            .withBody(Question.fromObject({ email, password }))
+            .expecting(LoginResponseSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -107,31 +107,28 @@ export const ViewProfile = Object.assign(
     (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor consults their profile`,
-            Http.get(Paths.me, {
-                auth: true,
-                schema: UserProfileSchema,
-                successStatus: HttpStatus.OK,
-            }),
+            ApiCall.get(Paths.me)
+                .authenticated()
+                .expecting(UserProfileSchema, HttpStatus.OK)
+                .send(),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
     {
         withoutToken: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor consults their profile without a token`,
-                Http.get(Paths.me, {
-                    schema: UserProfileSchema,
-                    successStatus: HttpStatus.OK,
-                }),
+                ApiCall.get(Paths.me)
+                    .expecting(UserProfileSchema, HttpStatus.OK)
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
         withToken: (token: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor consults their profile with the token ${token}`,
-                Http.get(Paths.me, {
-                    token,
-                    schema: UserProfileSchema,
-                    successStatus: HttpStatus.OK,
-                }),
+                ApiCall.get(Paths.me)
+                    .authenticatedWith(token)
+                    .expecting(UserProfileSchema, HttpStatus.OK)
+                    .send(),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
     },
@@ -145,10 +142,10 @@ const refresh = (
 ): Task =>
     Task.where(
         description,
-        Http.post(Paths.authRefresh, Question.fromObject({ refresh_token: revealed(key) }), {
-            schema: RefreshResponseSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.post(Paths.authRefresh)
+            .withBody(Question.fromObject({ refresh_token: revealed(key) }))
+            .expecting(RefreshResponseSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -181,8 +178,9 @@ export const RefreshSession = Object.assign(
 export const SignOut = (expectedStatus: number = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor signs out`,
-        Http.post(Paths.authLogout, Question.fromObject({ refresh_token: revealed('refreshToken') }), {
-            auth: true,
-        }),
+        ApiCall.post(Paths.authLogout)
+            .withBody(Question.fromObject({ refresh_token: revealed('refreshToken') }))
+            .authenticated()
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );

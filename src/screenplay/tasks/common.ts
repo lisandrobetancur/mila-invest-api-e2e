@@ -27,7 +27,7 @@ export const secretOf = (value: Answerable<string>) =>
  *
  * ```ts
  * Task.where(the`#actor registers an account`,
- *     Http.post(Paths.authRegister, data, { schema: RegisterResponseSchema, successStatus: HttpStatus.Created }),
+ *     ApiCall.post(Paths.authRegister).withBody(data).expecting(RegisterResponseSchema, HttpStatus.Created).send(),
  *     ...verifyResponse(expectedStatus, expectedResponse),
  * )
  * ```
@@ -35,7 +35,7 @@ export const secretOf = (value: Answerable<string>) =>
 export const verifyResponse = (expectedStatus: number, expectedResponse?: ExpectedResponse): Activity[] => [
     Ensure.that(TheResponseStatus.was(), equals(expectedStatus)),
     // TODO: missing Zod schema. Shared by every task, for success and error bodies alike, so no single schema
-    // applies; Http already validates the body against the endpoint's contract schema or `Problem`.
+    // applies; ApiCall already validates the body against the endpoint's contract schema or `Problem`.
     ...(expectedResponse ? [Ensure.that(LastResponse.body().describedAs('the response body'), expectedResponse)] : []),
 ];
 

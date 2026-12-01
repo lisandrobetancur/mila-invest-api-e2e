@@ -12,7 +12,7 @@ preguntas y adaptadores. Ninguna tarea ni spec repite estos detalles.
 | ¿Qué devuelve `POST /auth/login`? | `200 { access_token, refresh_token, token_type: "bearer", expires_in: 900 }`, en la raíz del cuerpo | `tasks/common.ts` (`RememberTokens`) |
 | ¿Y `POST /auth/register` y `POST /_testing/users`? | `201 { user, tokens }`: el mismo par, bajo `tokens` | `tasks/common.ts` (`RememberSession`) |
 | ¿Cuánto dura el access? | 15 minutos (`expires_in: 900`, `JWT_ACCESS_TTL_SECONDS`) | `spec/access/sign-in.spec.ts` lo afirma |
-| ¿Cómo se manda? | `Authorization: Bearer <access_token>` | `interactions/Http.ts`, solo si la task pide `auth: true` |
+| ¿Cómo se manda? | `Authorization: Bearer <access_token>` | `interactions/api/request.ts`, solo si la task pide `.authenticated()` |
 | ¿Token ausente? | `401 AUTH_TOKEN_INVALID`, `detail: "Falta el access token"` | `questions/api/Errors.ts` |
 | ¿Token inválido? | `401 AUTH_TOKEN_INVALID`, `detail: "El access token no es válido"` | ídem |
 | ¿Token vencido? | `401 AUTH_TOKEN_EXPIRED`. La API verifica el `exp` con su reloj inyectable, así que se prueba adelantando `POST /_testing/clock` | `spec/access/expired-token.serial.spec.ts` |
@@ -115,17 +115,17 @@ Todo error es `application/problem+json` con la forma `Problem`:
 | 422 | Validación (con `errors[]` por campo) y reglas de negocio detectadas antes de crear la orden (con `errors: [{ field: "quantity", code: "TOO_LARGE" }]`) | `VALIDATION_ERROR`, `INSUFFICIENT_FUNDS`, `INSUFFICIENT_POSITION`, `MARKET_CLOSED` |
 
 El mapa código → estado está en `questions/api/Errors.ts`. Además, cada
-llamada de `Http` valida el cuerpo: las respuestas exitosas contra el esquema
+llamada de `ApiCall` valida el cuerpo: las respuestas exitosas contra el esquema
 que pasa la task y los errores contra `Problem`.
 
 ## 7. Otros detalles del protocolo
 
 - `Idempotency-Key` (UUID) es obligatorio en `POST /orders` y
   `POST /accounts/{currency}/deposits`; sin él → `422` en el campo
-  `Idempotency-Key`. `Http` lo genera cuando la task pide `idempotencyKey: true`.
+  `Idempotency-Key`. `ApiCall` lo genera cuando la task pide `.withIdempotencyKey()`.
 - Un `POST` con `Content-Type: application/json` y **cuerpo vacío** da
   `422 VALIDATION_ERROR` (`body: INVALID_FORMAT`), también en `/_testing/reset`.
-  `Http.post` sin cuerpo manda `{}`.
+  `ApiCall.post` sin cuerpo manda `{}`.
 - Joi valida el TLD del email: `@example.test` se rechaza (`INVALID_FORMAT`).
   Los datos únicos usan `@example.com`.
 - El documento es único **por país**; los datos de prueba generan números

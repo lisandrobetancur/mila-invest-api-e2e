@@ -33,7 +33,7 @@ import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import { OrderSchema } from '../../src/api/schemas';
 import { Amount, Balance, Count, notes, type OrderRow, TheResponseBody } from '../../src/screenplay/questions';
-import { hasFields } from '../../src/screenplay/support';
+import { hasFields, Softly } from '../../src/screenplay/support';
 import {
     BuyInstrument,
     CreateTestUser,
@@ -50,8 +50,11 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
             Cuando('compra 2 acciones de ISA a mercado', BuyInstrument.withId('ISA-CO').quantity(2), RememberOrder()),
             Entonces(
                 'la API responde que la orden quedó ejecutada',
-                Ensure.that(order(), hasFields({ status: 'FILLED', side: 'BUY' })),
-                Ensure.that(Amount.of(order().total), equals(Amount.sum(order().gross, order().commission))),
+                Softly.all(
+                    Ensure.that(order().status, equals('FILLED')),
+                    Ensure.that(order().side, equals('BUY')),
+                    Ensure.that(Amount.of(order().total), equals(Amount.sum(order().gross, order().commission))),
+                ),
             ),
             Y(
                 'la orden quedó registrada en la base',
@@ -130,6 +133,13 @@ el estado esperado.
 `hasFields({ … })` para valores fijos, o `TheResponseBody.was(OrderSchema).total`
 para comparar con la base o con una nota. Nada de rutas de texto
 (`'items.0.type'`): el primero de una lista es `List.of(…).first()`.
+
+**Varias verificaciones independientes van en `Softly.all`.** Corre todos los
+`Ensure` del grupo y, si fallan varios, los muestra todos en un solo error, en
+vez de cortar en el primero. Cada campo va en su propio `Ensure`:
+`hasFields({ status, side })` es un solo check y sigue cortando en su primera
+diferencia. Un error técnico (una pregunta que no se puede responder) corta el
+grupo enseguida.
 
 **Todo lo que cambia estado se verifica en la base.** No alcanza con que la
 API responda 201: un `Y('… quedó en la base', …)` con una tarea

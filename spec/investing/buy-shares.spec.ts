@@ -15,7 +15,7 @@ import {
     ThePortfolio,
     TheResponseBody,
 } from '../../src/screenplay/questions';
-import { hasFields, HttpStatus } from '../../src/screenplay/support';
+import { hasFields, HttpStatus, Softly } from '../../src/screenplay/support';
 import {
     ApiRejects,
     BuyInstrument,
@@ -36,8 +36,11 @@ describe(Caracteristica('Comprar acciones a mercado'), () => {
             Cuando('compra 2 acciones de ISA a mercado', BuyInstrument.withId('ISA-CO').quantity(2), RememberOrder()),
             Entonces(
                 'la API responde que la orden quedó ejecutada',
-                Ensure.that(order(), hasFields({ status: 'FILLED', side: 'BUY' })),
-                Ensure.that(Amount.of(order().total), equals(Amount.sum(order().gross, order().commission))),
+                Softly.all(
+                    Ensure.that(order().status, equals('FILLED')),
+                    Ensure.that(order().side, equals('BUY')),
+                    Ensure.that(Amount.of(order().total), equals(Amount.sum(order().gross, order().commission))),
+                ),
             ),
             Y(
                 'la orden quedó registrada en la base',

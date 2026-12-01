@@ -2,27 +2,25 @@ import { Task, the } from '@serenity-js/core';
 
 import { Paths } from '../../../api/paths';
 import { CountryListSchema, HealthSchema, LedgerCheckSchema, LoginResponseSchema } from '../../../api/schemas';
-import { Http } from '../../interactions/Http';
+import { ApiCall } from '../../interactions/api';
 import { type ExpectedResponse, HttpStatus } from '../../support';
 import { verifyResponse } from '../common';
 
 export const CheckHealth = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor checks the health of the API`,
-        Http.get(Paths.health, {
-            schema: HealthSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.get(Paths.health)
+            .expecting(HealthSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
 export const ViewCountries = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor consults the available countries`,
-        Http.get(Paths.metaCountries, {
-            schema: CountryListSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.get(Paths.metaCountries)
+            .expecting(CountryListSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -33,7 +31,7 @@ export const RequestUnknownRoute = (
 ): Task =>
     Task.where(
         the`#actor asks for a route that does not exist`,
-        Http.getOutsideContract('/api/v1/this-route-does-not-exist'),
+        ApiCall.get('/api/v1/this-route-does-not-exist').send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -44,10 +42,10 @@ export const SendMalformedBody = (
 ): Task =>
     Task.where(
         the`#actor sends a body that is not valid JSON`,
-        Http.postRaw(Paths.authLogin, '{"email":', {
-            schema: LoginResponseSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.post(Paths.authLogin)
+            .withRawBody('{"email":')
+            .expecting(LoginResponseSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -55,9 +53,8 @@ export const SendMalformedBody = (
 export const VerifyLedger = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor checks the ledger invariants`,
-        Http.get(Paths.testingLedger, {
-            schema: LedgerCheckSchema,
-            successStatus: HttpStatus.OK,
-        }),
+        ApiCall.get(Paths.testingLedger)
+            .expecting(LedgerCheckSchema, HttpStatus.OK)
+            .send(),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
