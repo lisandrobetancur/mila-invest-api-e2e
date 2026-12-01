@@ -66,7 +66,7 @@ spec  →  tasks  →  interactions / questions  →  api/schemas  →  contract
 | Capa | Dónde | Qué hace |
 |---|---|---|
 | **spec** | `spec/<capacidad>/` | los escenarios, en Gherkin: `Dado` / `Cuando` / `Entonces` |
-| **tasks** | `src/screenplay/tasks/` | mandan una petición y verifican su estado y su contenido; las `Recordar…` guardan notas y las `Verificar…EnLaBase` miran la base |
+| **tasks** | `src/screenplay/tasks/` | mandan una petición y verifican su estado y su contenido; las `Remember…` guardan notas y las `Verify…InDatabase` miran la base |
 | **interactions** | `src/screenplay/interactions/Http.ts` | el protocolo: ruta, token, `Idempotency-Key` y validación del contrato en cada llamada |
 | **questions** | `src/screenplay/questions/` | solo devuelven valores: `common` (estado y cuerpo), `api` (montos, errores, listados) y `db` (el único SQL) |
 | **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas |
@@ -88,23 +88,23 @@ import type { Deposit } from '../../../api/schemas';
 import { Endpoints } from '../../contract/contract.generated';
 import { Http } from '../../interactions/Http';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
-import { siEsElCaminoFeliz, verificarLaRespuesta } from '../comun';
+import { ifHappyPath, verifyResponse } from '../common';
 
-export const Depositar = {
-    monto: (monto: string) => ({
-        en: (
-            moneda: string,
-            expectedStatus: number = HttpStatus.Created,                  // default: el estado del camino feliz
-            expectedResponse: ExpectedResponse | undefined = siEsElCaminoFeliz(
+export const MakeDeposit = {
+    amount: (amount: string) => ({
+        in: (
+            currency: string,
+            expectedStatus: number = HttpStatus.Created,                  // default: the happy-path status
+            expectedResponse: ExpectedResponse | undefined = ifHappyPath(
                 expectedStatus,
                 HttpStatus.Created,
-                hasFields<Deposit>({ type: 'DEPOSIT', currency: moneda as Deposit['currency'] }),
+                hasFields<Deposit>({ type: 'DEPOSIT', currency: currency as Deposit['currency'] }),
             ),
         ): Task =>
             Task.where(
-                the`#actor deposits ${monto} ${moneda}`,
-                Http.post(Endpoints.postAccountsByCurrencyDeposits, { amount: monto }, { ruta: { currency: moneda } }),
-                ...verificarLaRespuesta(expectedStatus, expectedResponse),   // 1. estado  2. contenido
+                the`#actor deposits ${amount} ${currency}`,
+                Http.post(Endpoints.postAccountsByCurrencyDeposits, { amount }, { pathParams: { currency } }),
+                ...verifyResponse(expectedStatus, expectedResponse),   // 1. status  2. content
             ),
     }),
 };
@@ -123,23 +123,23 @@ Las reglas:
   `intentar…`:
 
   ```ts
-  Depositar.monto('0').en('COP', HttpStatus.UnprocessableEntity)
+  MakeDeposit.amount('0').in('COP', HttpStatus.UnprocessableEntity)
   ```
 
 - **Una task de API no guarda notas.** Si un paso posterior necesita un dato
-  de la respuesta, lo guarda una task `Recordar…` (en `tasks/comun.ts`), que
+  de la respuesta, lo guarda una task `Remember…` (en `tasks/common.ts`), que
   lee el cuerpo validado contra su esquema:
 
   ```ts
-  export const RecordarLaOrden = (): Task =>
-      Task.where(the`#actor remembers the order`, notas().set('ultimaOrden', TheResponseBody.parsedAs(OrderSchema)));
+  export const RememberOrder = (): Task =>
+      Task.where(the`#actor remembers the order`, notes().set('lastOrder', TheResponseBody.parsedAs(OrderSchema)));
   ```
 
 - **La ruta sale del contrato** (`Endpoints.…`). Una task no escribe URLs ni
   headers.
 - **La descripción va en inglés, con el tag `the`** y vocabulario de negocio.
 - **Las verificaciones en la base** siguen el mismo patrón, con
-  `expectedRecord`: ver `tasks/base/base.ts`.
+  `expectedRecord`: ver `tasks/persistence/persistence.ts`.
 
 ## Cuándo crear una Question específica
 
@@ -149,17 +149,17 @@ falta crear ninguna:
 
 ```ts
 Ensure.that(TheResponseBody.was<UserProfile>(), hasFields({ country: 'MX', base_currency: 'MXN' }))
-Ensure.that(TheResponseBody.was<UserProfile>().id, equals(Fila.delUsuario().id))
+Ensure.that(TheResponseBody.was<UserProfile>().id, equals(Row.ofUser().id))
 ```
 
 Se crea una Question propia solo en estos casos:
 
-1. **Hay cálculo o transformación.** `Monto.suma(…)`, `Portafolio.posiciones()`,
-   `Respuesta.cantidadDeElementos()`.
+1. **Hay cálculo o transformación.** `Amount.sum(…)`, `ThePortfolio.positions()`,
+   `TheResponse.itemCount()`.
 2. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
-   (`Fila`, `Cantidad`, `Saldo`).
+   (`Row`, `Count`, `Balance`).
 3. **La misma lectura se repite 3 veces o más.** Antes de eso, una constante
-   en el spec alcanza: `const orden = () => TheResponseBody.was<Order>();`.
+   en el spec alcanza: `const order = () => TheResponseBody.was<Order>();`.
 
 ## El reporte
 
@@ -177,7 +177,7 @@ REPORT_HISTORY=1 npm test; npm run report
 
 ### No publicar reportes con tokens reales
 
-`Secreto` (`src/screenplay/notes/Secreto.ts`) hace lo que hace `Masked` en
+`Secret` (`src/screenplay/notes/Secret.ts`) hace lo que hace `Masked` en
 Serenity/JS: oculta un valor en la **descripción de los pasos**, donde sale
 como `******`. **No lo oculta en el intercambio HTTP** que el reporte guarda
 debajo de cada petición: ahí quedan, en claro, el header

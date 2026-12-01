@@ -1,10 +1,10 @@
 /**
- * Los contratos de las respuestas, con nombre y por dominio.
+ * The response contracts, named and grouped by domain.
  *
- * Ningún esquema se escribe acá: cada uno **apunta** al que
- * `scripts/sync-contract.ts` genera desde el OpenAPI de la API
- * (`contract.generated.ts`), que sigue siendo la única fuente de verdad. El
- * tipo sale del esquema con `z.infer`.
+ * No schema is written here: each one **points** to the one
+ * `scripts/sync-contract.ts` generates from the API's OpenAPI
+ * (`contract.generated.ts`), which remains the single source of truth. The
+ * type comes from the schema with `z.infer`.
  */
 export * from './ApiErrorSchema';
 export * from './AuthSchemas';

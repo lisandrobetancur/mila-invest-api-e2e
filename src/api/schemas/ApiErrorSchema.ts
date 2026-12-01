@@ -1,11 +1,11 @@
 import type { z } from 'zod';
 
-import { Esquemas } from '../../screenplay/contract/contract.generated';
+import { Schemas } from '../../screenplay/contract/contract.generated';
 
 /**
- * El cuerpo de toda respuesta de error (`application/problem+json`): el
- * `Problem` del contrato, con `code`, `status`, `detail` y los errores
- * por campo.
+ * The body of every error response (`application/problem+json`): the
+ * contract's `Problem`, with `code`, `status`, `detail` and the per-field
+ * errors.
  */
-export const ApiErrorSchema = Esquemas.Problem;
+export const ApiErrorSchema = Schemas.Problem;
 export type ApiError = z.infer<typeof ApiErrorSchema>;

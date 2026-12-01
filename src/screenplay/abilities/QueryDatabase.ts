@@ -1,12 +1,12 @@
 import { Ability } from '@serenity-js/core';
 
-import type { Databases, Fila } from '../../database';
+import type { Databases, DbRow } from '../../database';
 
 /**
- * Le permite al actor **leer** las bases de la API. Los clientes se abren una
- * vez por worker (fixture `databases`) y se cierran en su teardown.
+ * Lets the actor **read** the API's databases. The clients are opened once
+ * per worker (`databases` fixture) and closed in its teardown.
  *
- * Solo la usan las preguntas de `questions/db`: es el único lugar con SQL.
+ * Only the `questions/db` questions use it: it's the only place with SQL.
  */
 export class QueryDatabase extends Ability {
     static using(databases: Databases): QueryDatabase {
@@ -17,7 +17,7 @@ export class QueryDatabase extends Ability {
         super();
     }
 
-    rows<T extends Fila = Fila>(database: keyof Databases, sql: string, params: readonly unknown[] = []): Promise<T[]> {
+    rows<T extends DbRow = DbRow>(database: keyof Databases, sql: string, params: readonly unknown[] = []): Promise<T[]> {
         return this.databases[database].query<T>(sql, params);
     }
 }

@@ -1,19 +1,19 @@
 import { isSafeNumber, parse } from 'lossless-json';
 
 /**
- * `transformResponse` de axios: parsea JSON sin perder dígitos.
+ * Axios `transformResponse`: parses JSON without losing digits.
  *
- * La API manda los montos como string decimal (`"8000000.00"`), así que ya
- * llegan exactos; esto cubre lo que sí viaja como número (cantidades,
- * volumen): un número que `JSON.parse` cambiaría (más de ~15 dígitos
- * significativos) llega como su texto original. Lo que no es JSON pasa intacto.
+ * The API sends amounts as decimal strings (`"8000000.00"`), so they already
+ * arrive exact; this covers what does travel as a number (quantities,
+ * volume): a number that `JSON.parse` would change (more than ~15 significant
+ * digits) arrives as its original text. Anything that isn't JSON passes through untouched.
  */
-export function parsearJsonSinPerderDigitos(data: unknown): unknown {
+export function parseJsonLosslessly(data: unknown): unknown {
     if (typeof data !== 'string' || data.trim() === '') {
         return data;
     }
     try {
-        return parse(data, null, (valor: string) => (isSafeNumber(valor) ? Number(valor) : valor));
+        return parse(data, null, (value: string) => (isSafeNumber(value) ? Number(value) : value));
     } catch {
         return data;
     }

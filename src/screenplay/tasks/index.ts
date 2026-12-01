@@ -1,12 +1,12 @@
-/** Todo lo que un spec puede usar para actuar: tareas de negocio, en español. */
-export * from './acceso/acceso';
-export * from './base/base';
-export * from './comun';
+/** Everything a spec can use to act: business tasks. */
+export * from './access/access';
+export * from './common';
 export * from './control/control';
-export * from './dinero/dinero';
-export * from './inversion/inversion';
-export * from './mercado/mercado';
-export * from './plataforma/plataforma';
-export * from './preparacion/CrearUsuarioDePrueba';
-export { CuentaDemo, type DatosDeRegistro, type Moneda, type Pais, UsuarioNuevo } from './preparacion/datos';
-export * from './seguimiento/seguimiento';
+export * from './investing/investing';
+export * from './market/market';
+export * from './money/money';
+export * from './persistence/persistence';
+export * from './platform/platform';
+export * from './setup/CreateTestUser';
+export { type CountryCode, type CurrencyCode, DemoAccount, NewUser, type SignUpData } from './setup/data';
+export * from './tracking/tracking';

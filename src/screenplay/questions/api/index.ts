@@ -1,5 +1,5 @@
-export { violacionesDe } from './Contrato';
-export { ErrorDeLaApi, EstadoDelCodigo } from './Errores';
-export { canonico, esElMonto, Monto, type ValorDeMonto } from './Monto';
-export { Respuesta } from './Respuesta';
-export { Portafolio, type Posicion, type ResumenDelPortafolio } from './Portafolio';
+export { violationsOf } from './Contract';
+export { TheApiError, StatusOfErrorCode } from './Errors';
+export { canonical, isAmount, Amount, type AmountValue } from './Amount';
+export { TheResponse } from './Response';
+export { ThePortfolio } from './Portfolio';

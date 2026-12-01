@@ -32,35 +32,35 @@ import { Ensure, equals } from '@serenity-js/assertions';
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
 import type { Order } from '../../src/api/schemas';
-import { Cantidad, type FilaDeOrden, Monto, notas, Saldo, TheResponseBody } from '../../src/screenplay/questions';
+import { Amount, Balance, Count, notes, type OrderRow, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields } from '../../src/screenplay/support';
 import {
-    ComprarInstrumento,
-    CrearUsuarioDePrueba,
-    RecordarLaOrden,
-    VerificarLaOrdenEnLaBase,
+    BuyInstrument,
+    CreateTestUser,
+    RememberOrder,
+    VerifyOrderInDatabase,
 } from '../../src/screenplay/tasks';
 
-const orden = () => TheResponseBody.was<Order>();
+const order = () => TheResponseBody.was<Order>();
 
 describe(Caracteristica('Comprar acciones a mercado'), () => {
     it(Escenario('la compra descuenta el saldo y queda en la base', '@smoke', '@inversion'), async ({ actorCalled }) => {
         await actorCalled('Licho').attemptsTo(
-            Dado('que #actor tiene una cuenta con saldo', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
-            Cuando('compra 2 acciones de ISA a mercado', ComprarInstrumento.conId('ISA-CO').cantidad(2), RecordarLaOrden()),
+            Dado('que #actor tiene una cuenta con saldo', CreateTestUser.withBalance('8000000', 'COP')),
+            Cuando('compra 2 acciones de ISA a mercado', BuyInstrument.withId('ISA-CO').quantity(2), RememberOrder()),
             Entonces(
                 'la API responde que la orden quedó ejecutada',
-                Ensure.that(orden(), hasFields({ status: 'FILLED', side: 'BUY' })),
-                Ensure.that(Monto.de(orden().total), equals(Monto.suma(orden().gross, orden().commission))),
+                Ensure.that(order(), hasFields({ status: 'FILLED', side: 'BUY' })),
+                Ensure.that(Amount.of(order().total), equals(Amount.sum(order().gross, order().commission))),
             ),
             Y(
                 'la orden quedó registrada en la base',
-                Ensure.that(Cantidad.deOrdenes(), equals(1)),
-                VerificarLaOrdenEnLaBase(hasFields<FilaDeOrden>({ status: 'FILLED', quantity: '2' })),
+                Ensure.that(Count.ofOrders(), equals(1)),
+                VerifyOrderInDatabase(hasFields<OrderRow>({ status: 'FILLED', quantity: '2' })),
             ),
             Y(
                 'el saldo bajó por el total más la comisión',
-                Ensure.that(Saldo.enLaBase('COP'), equals(Monto.resta('8000000', notas().get('ultimaOrden').total))),
+                Ensure.that(Balance.inDatabase('COP'), equals(Amount.minus('8000000', notes().get('lastOrder').total))),
             ),
         );
     });
@@ -72,39 +72,39 @@ tiene una cuenta con saldo".
 
 Qué hace cada pieza:
 
-- **El `Cuando` lleva la tarea.** `ComprarInstrumento…cantidad(2)` ya verifica
+- **El `Cuando` lleva la tarea.** `BuyInstrument…quantity(2)` ya verifica
   el 201 y que la orden sea la que se pidió: el escenario no repite el estado.
-- **`RecordarLaOrden()`** deja la orden en las notas, porque los pasos de
-  abajo la leen (`notas().get('ultimaOrden')`, `VerificarLaOrdenEnLaBase`).
+- **`RememberOrder()`** deja la orden en las notas, porque los pasos de
+  abajo la leen (`notes().get('lastOrder')`, `VerifyOrderInDatabase`).
   Las tareas de API no anotan nada por su cuenta.
 - **El `Entonces` lleva el contenido propio del escenario**, sobre el cuerpo
-  tipado: `hasFields` para valores fijos y `Monto` para los montos.
-- **La base se mira con una tarea `Verificar…EnLaBase`** cuando importa la
-  fila, o con una pregunta (`Cantidad`, `Saldo`) cuando importa un valor.
+  tipado: `hasFields` para valores fijos y `Amount` para los montos.
+- **La base se mira con una tarea `Verify…InDatabase`** cuando importa la
+  fila, o con una pregunta (`Count`, `Balance`) cuando importa un valor.
 
 ## Un error
 
 ```ts
-Cuando('intenta comprar 2 acciones de ISA', ComprarInstrumento.conId('ISA-CO').cantidad(2, HttpStatus.UnprocessableEntity)),
-Entonces('la API rechaza la compra', LaApiRechaza.con('INSUFFICIENT_FUNDS').enElCampo('quantity', 'TOO_LARGE')),
-Y('no dejó rastro', Ensure.that(Cantidad.deOrdenes(), equals(0))),
+Cuando('intenta comprar 2 acciones de ISA', BuyInstrument.withId('ISA-CO').quantity(2, HttpStatus.UnprocessableEntity)),
+Entonces('la API rechaza la compra', ApiRejects.with('INSUFFICIENT_FUNDS').inField('quantity', 'TOO_LARGE')),
+Y('no dejó rastro', Ensure.that(Count.ofOrders(), equals(0))),
 ```
 
 La tarea es la misma del camino feliz, con el estado que se espera: sin él,
-espera el 201 y el paso falla. `LaApiRechaza` afirma el código, el estado que
+espera el 201 y el paso falla. `ApiRejects` afirma el código, el estado que
 le corresponde, el `application/problem+json` y los errores por campo.
 
 ## Esquema del escenario
 
 ```ts
 describe(EsquemaDelEscenario('una cantidad inválida se rechaza'), () => {
-    const ejemplos = [
-        { cantidad: 0, codigo: 'TOO_SMALL' },
-        { cantidad: 1.5, codigo: 'INVALID_FORMAT' },
+    const examples = [
+        { quantity: 0, code: 'TOO_SMALL' },
+        { quantity: 1.5, code: 'INVALID_FORMAT' },
     ] as const;
 
-    for (const ejemplo of ejemplos) {
-        it(Escenario(`la cantidad ${ejemplo.cantidad} da ${ejemplo.codigo}`, '@inversion'), async ({ actorCalled }) => {
+    for (const example of examples) {
+        it(Escenario(`la cantidad ${example.quantity} da ${example.code}`, '@inversion'), async ({ actorCalled }) => {
             // …
         });
     }
@@ -114,7 +114,7 @@ describe(EsquemaDelEscenario('una cantidad inválida se rechaza'), () => {
 ## Reglas de la casa
 
 **Cada escenario crea su usuario.** El primer `Dado` casi siempre es
-`CrearUsuarioDePrueba…` (saldos y posiciones a medida) o `Registrarse.con(…)`.
+`CreateTestUser…` (saldos y posiciones a medida) o `SignUp.with(…)`.
 Nunca operes con la cuenta demo ni con datos de otro escenario: la suite corre
 en paralelo contra una sola base.
 
@@ -133,26 +133,26 @@ para comparar con la base o con una nota. Nada de rutas de texto
 
 **Todo lo que cambia estado se verifica en la base.** No alcanza con que la
 API responda 201: un `Y('… quedó en la base', …)` con una tarea
-`Verificar…EnLaBase` o con `Fila`, `Filas`, `Cantidad`, `Existe` o `Saldo`.
+`Verify…InDatabase` o con `Row`, `Rows`, `Count`, `Exists` o `Balance`.
 
 **Lo que un paso posterior necesita, se recuerda.** Después de la tarea, una
-`Recordar…` (`RecordarLaOrden`, `RecordarLosTokens`, `RecordarLaSesion`…).
-`CrearUsuarioDePrueba` ya recuerda su sesión.
+`Remember…` (`RememberOrder`, `RememberTokens`, `RememberSession`…).
+`CreateTestUser` ya recuerda su sesión.
 
-**Los montos, con `Monto`.** Nunca `Number(...)` ni `+`, ni `hasFields`
-(`"45.0"` no es `"45.00"`). `Monto.de(orden().total)`,
-`Monto.suma(…)`, `Monto.resta(…)`, `Monto.producto(precio, cantidad)` y
-`Saldo.enLaBase('COP')` devuelven la forma canónica, así que se comparan con
+**Los montos, con `Amount`.** Nunca `Number(...)` ni `+`, ni `hasFields`
+(`"45.0"` no es `"45.00"`). `Amount.of(order().total)`,
+`Amount.sum(…)`, `Amount.minus(…)`, `Amount.product(price, quantity)` y
+`Balance.inDatabase('COP')` devuelven la forma canónica, así que se comparan con
 `equals('45040.00')`.
 
 **Comparar dentro de una misma respuesta.** Los precios cambian minuto a
 minuto: afirmá `total = gross + commission` sobre la misma respuesta, o contra
-el `total` que devolvió la orden (`notas().get('ultimaOrden').total`), nunca
+el `total` que devolvió la orden (`notes().get('lastOrder').total`), nunca
 contra un precio leído antes.
 
 **Lo global, en serie.** Si el escenario necesita mover el reloj, cerrar un
 mercado, congelar un precio o hacer `reset`, el archivo se llama
-`*.serial.spec.ts` y tiene un `afterEach` con `DevolverElControl(…)`. Corre en
+`*.serial.spec.ts` y tiene un `afterEach` con `RestoreControl(…)`. Corre en
 el proyecto `api-serial`, después de todo lo demás.
 
 **Nada de esperas fijas.** La API responde después del commit: lo que dice una

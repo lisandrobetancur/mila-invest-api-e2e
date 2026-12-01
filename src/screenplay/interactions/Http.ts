@@ -1,20 +1,20 @@
 /**
- * El protocolo HTTP de la suite, y el único lugar que lo conoce.
+ * The suite's HTTP protocol, and the only place that knows it.
  *
- * Todo lo que el paso 0 averiguó sobre cómo se habla con la API vive acá
- * (ver `docs/api-notes.md`):
+ * Everything step 0 found out about how to talk to the API lives here
+ * (see `docs/api-notes.md`):
  *
- * - las rutas salen del contrato generado (`Endpoints`), nunca de un string
- *   armado en una tarea;
- * - el token viaja como `Authorization: Bearer <access_token>` y se pone solo
- *   cuando el contrato dice que la operación lo pide;
- * - `Idempotency-Key` (UUID) se genera solo cuando el contrato lo exige;
- * - toda respuesta exitosa se valida contra su esquema del contrato, y todo
- *   error contra `Problem`: si la forma no coincide, falla el paso que llamó.
+ * - paths come from the generated contract (`Endpoints`), never from a string
+ *   built in a task;
+ * - the token travels as `Authorization: Bearer <access_token>` and is only set
+ *   when the contract says the operation requires it;
+ * - `Idempotency-Key` (UUID) is only generated when the contract requires it;
+ * - every successful response is validated against its contract schema, and
+ *   every error against `Problem`: if the shape doesn't match, the calling step fails.
  *
- * El estado y el contenido los verifica cada tarea, con su `expectedStatus` y
- * su `expectedResponse` (ver `verificarLaRespuesta`). Las tareas nunca tocan
- * axios ni arman headers a mano.
+ * Each task verifies the status and the content, with its `expectedStatus` and
+ * its `expectedResponse` (see `verifyResponse`). Tasks never touch axios nor
+ * build headers by hand.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -23,153 +23,158 @@ import { type Answerable, Check, Question, type QuestionAdapter, Task } from '@s
 import { GetRequest, LastResponse, PostRequest, Send } from '@serenity-js/rest';
 
 import {
-    type Consultas,
-    type Cuerpos,
     type Endpoint,
-    Esquemas,
-    type NombreDeEndpoint,
+    type EndpointName,
+    type QueryParams,
+    type RequestBodies,
+    Schemas,
 } from '../contract/contract.generated';
-import { notas } from '../notes/NotasDeSesion';
-import { violacionesDe } from '../questions/api/Contrato';
+import { notes } from '../notes/SessionNotes';
+import { violationsOf } from '../questions/api/Contract';
 
-type ParametrosDeRuta<E extends Endpoint> = E['parametrosDeRuta'][number];
+type PathParamsOf<E extends Endpoint> = E['pathParams'][number];
 
-type CuerpoDe<E extends Endpoint> = E['nombre'] extends keyof Cuerpos ? Cuerpos[E['nombre']] : never;
-type ConsultaDe<E extends Endpoint> = E['nombre'] extends keyof Consultas ? Consultas[E['nombre']] : never;
+type RequestBodyOf<E extends Endpoint> = E['name'] extends keyof RequestBodies ? RequestBodies[E['name']] : never;
+type QueryOf<E extends Endpoint> = E['name'] extends keyof QueryParams ? QueryParams[E['name']] : never;
 
-export interface Opciones<E extends Endpoint> {
-    /** Valores de los parámetros de la ruta (`{id}`, `{currency}`…). */
-    ruta?: Record<ParametrosDeRuta<E>, Answerable<string>>;
-    /** Parámetros de query, tipados por el contrato. */
-    consulta?: Answerable<ConsultaDe<E>>;
+export interface RequestOptions<E extends Endpoint> {
+    /** Values of the path params (`{id}`, `{currency}`…). */
+    pathParams?: Record<PathParamsOf<E>, Answerable<string>>;
+    /** Query params, typed by the contract. */
+    query?: Answerable<QueryOf<E>>;
     /**
-     * El token a mandar. Sin definir: el de la sesión del actor si la operación
-     * lo pide. `null`: ninguno. Un texto: ese, tal cual (un token inválido).
+     * The token to send. Undefined: the actor's session token if the operation
+     * requires one. `null`: none. A string: that one, as is (an invalid token).
      */
     token?: Answerable<string> | null;
-    /** Sin definir: un UUID nuevo si el contrato lo exige. `null`: no se manda. */
+    /** Undefined: a new UUID if the contract requires it. `null`: not sent. */
     idempotencyKey?: Answerable<string> | null;
 }
 
-const rutaDe = <E extends Endpoint>(endpoint: E, valores: Opciones<E>['ruta']): QuestionAdapter<string> | string => {
-    if (endpoint.parametrosDeRuta.length === 0) return endpoint.ruta;
-    return Question.about(endpoint.ruta, async (actor) => {
-        let ruta: string = endpoint.ruta;
-        for (const nombre of endpoint.parametrosDeRuta as readonly ParametrosDeRuta<E>[]) {
-            const valor = valores?.[nombre];
-            if (valor === undefined) {
-                throw new Error(`Falta el parámetro {${String(nombre)}} de ${endpoint.metodo} ${endpoint.ruta}`);
+const pathOf = <E extends Endpoint>(
+    endpoint: E,
+    values: RequestOptions<E>['pathParams'],
+): QuestionAdapter<string> | string => {
+    if (endpoint.pathParams.length === 0) return endpoint.path;
+    return Question.about(endpoint.path, async (actor) => {
+        let path: string = endpoint.path;
+        for (const name of endpoint.pathParams as readonly PathParamsOf<E>[]) {
+            const value = values?.[name];
+            if (value === undefined) {
+                throw new Error(`Missing path param {${String(name)}} for ${endpoint.method} ${endpoint.path}`);
             }
-            ruta = ruta.replace(`{${String(nombre)}}`, encodeURIComponent(await actor.answer(valor)));
+            path = path.replace(`{${String(name)}}`, encodeURIComponent(await actor.answer(value)));
         }
-        return ruta;
+        return path;
     });
 };
 
 /**
- * Los headers de la petición, resueltos al mandarla:
+ * The request headers, resolved when it is sent:
  *
- * - `Authorization: Bearer …` con el token de la sesión del actor, si la
- *   operación lo pide y el actor tiene sesión (sin sesión, la petición sale sin
- *   token, como la mandaría alguien que no inició sesión);
- * - `Idempotency-Key` nueva si el contrato la exige.
+ * - `Authorization: Bearer …` with the actor's session token, if the operation
+ *   requires it and the actor has a session (without a session, the request
+ *   goes out with no token, as someone who hasn't signed in would send it);
+ * - a new `Idempotency-Key` if the contract requires it.
  */
-const headersDe = <E extends Endpoint>(
+const headersOf = <E extends Endpoint>(
     endpoint: E,
-    opciones: Opciones<E>,
+    options: RequestOptions<E>,
     extra: Record<string, string>,
 ): QuestionAdapter<Record<string, string>> =>
     Question.about('the request headers', async (actor) => {
         const headers: Record<string, string> = { Accept: 'application/json', ...extra };
 
         let token: string | null = null;
-        if (opciones.token === undefined) {
-            if (endpoint.pideToken && (await actor.answer(notas().has('accessToken')))) {
-                token = (await actor.answer(notas().get('accessToken'))).revelar();
+        if (options.token === undefined) {
+            if (endpoint.requiresToken && (await actor.answer(notes().has('accessToken')))) {
+                token = (await actor.answer(notes().get('accessToken'))).reveal();
             }
-        } else if (opciones.token !== null) {
-            token = await actor.answer(opciones.token);
+        } else if (options.token !== null) {
+            token = await actor.answer(options.token);
         }
         if (token !== null) headers.Authorization = `Bearer ${token}`;
 
-        if (opciones.idempotencyKey === undefined) {
-            if (endpoint.exigeIdempotencyKey) headers['Idempotency-Key'] = randomUUID();
-        } else if (opciones.idempotencyKey !== null) {
-            headers['Idempotency-Key'] = await actor.answer(opciones.idempotencyKey);
+        if (options.idempotencyKey === undefined) {
+            if (endpoint.requiresIdempotencyKey) headers['Idempotency-Key'] = randomUUID();
+        } else if (options.idempotencyKey !== null) {
+            headers['Idempotency-Key'] = await actor.answer(options.idempotencyKey);
         }
         return headers;
     });
 
-const configDe = <E extends Endpoint>(endpoint: E, opciones: Opciones<E>, extra: Record<string, string> = {}) => ({
-    headers: headersDe(endpoint, opciones, extra),
-    ...(opciones.consulta === undefined ? {} : { params: opciones.consulta }),
+const configOf = <E extends Endpoint>(endpoint: E, options: RequestOptions<E>, extra: Record<string, string> = {}) => ({
+    headers: headersOf(endpoint, options, extra),
+    ...(options.query === undefined ? {} : { params: options.query }),
 });
 
 /**
- * Después de cada llamada: si la API respondió el estado de éxito del
- * contrato, el cuerpo tiene que cumplir su esquema; si respondió un error, el
- * cuerpo tiene que ser un `Problem`.
+ * After each call: if the API responded with the contract's success status,
+ * the body must satisfy its schema; if it responded with an error, the body
+ * must be a `Problem`.
  */
-const validarLaForma = (endpoint: Endpoint) => {
-    const esquema = (Esquemas as Partial<Record<NombreDeEndpoint, (typeof Esquemas)[keyof typeof Esquemas]>>)[
-        endpoint.nombre
-    ];
+const validateShape = (endpoint: Endpoint) => {
+    const schema = (Schemas as Partial<Record<EndpointName, (typeof Schemas)[keyof typeof Schemas]>>)[endpoint.name];
     return [
-        ...(esquema === undefined
+        ...(schema === undefined
             ? []
             : [
-                  Check.whether(LastResponse.status(), equals(endpoint.estadoDeExito)).andIfSo(
-                      Ensure.that(violacionesDe(esquema, `la respuesta de ${endpoint.nombre}`), equals([])),
+                  Check.whether(LastResponse.status(), equals(endpoint.successStatus)).andIfSo(
+                      Ensure.that(violationsOf(schema, `the response of ${endpoint.name}`), equals([])),
                   ),
               ]),
         Check.whether(LastResponse.status(), isGreaterThan(399)).andIfSo(
-            Ensure.that(violacionesDe(Esquemas.Problem, 'Problem'), equals([])),
+            Ensure.that(violationsOf(Schemas.Problem, 'Problem'), equals([])),
         ),
     ];
 };
 
 export const Http = {
-    /** `GET` a una operación del contrato. */
-    get: <E extends Endpoint>(endpoint: E, opciones: Opciones<E> = {}): Task =>
+    /** `GET` to a contract operation. */
+    get: <E extends Endpoint>(endpoint: E, options: RequestOptions<E> = {}): Task =>
         Task.where(
-            `#actor calls ${endpoint.metodo} ${endpoint.ruta}`,
-            Send.a(GetRequest.to(rutaDe(endpoint, opciones.ruta)).using(configDe(endpoint, opciones))),
-            ...validarLaForma(endpoint),
+            `#actor calls ${endpoint.method} ${endpoint.path}`,
+            Send.a(GetRequest.to(pathOf(endpoint, options.pathParams)).using(configOf(endpoint, options))),
+            ...validateShape(endpoint),
         ),
 
     /**
-     * `POST` a una operación del contrato, con su cuerpo tipado. Sin cuerpo se
-     * manda `{}`: la API rechaza un `Content-Type: application/json` vacío
-     * (422, ver `docs/api-notes.md`).
+     * `POST` to a contract operation, with its typed body. Without a body it
+     * sends `{}`: the API rejects an empty `Content-Type: application/json`
+     * (422, see `docs/api-notes.md`).
      */
-    post: <E extends Endpoint>(endpoint: E, cuerpo?: Answerable<CuerpoDe<E>>, opciones: Opciones<E> = {}): Task =>
+    post: <E extends Endpoint>(endpoint: E, body?: Answerable<RequestBodyOf<E>>, options: RequestOptions<E> = {}): Task =>
         Task.where(
-            `#actor calls ${endpoint.metodo} ${endpoint.ruta}`,
-            Send.a(PostRequest.to(rutaDe(endpoint, opciones.ruta)).with(cuerpo ?? {}).using(configDe(endpoint, opciones))),
-            ...validarLaForma(endpoint),
+            `#actor calls ${endpoint.method} ${endpoint.path}`,
+            Send.a(
+                PostRequest.to(pathOf(endpoint, options.pathParams))
+                    .with(body ?? {})
+                    .using(configOf(endpoint, options)),
+            ),
+            ...validateShape(endpoint),
         ),
 
-    /** `POST` con un cuerpo que no es JSON válido, para probar cómo lo rechaza la API. */
-    postCrudo: <E extends Endpoint>(endpoint: E, texto: string, opciones: Opciones<E> = {}): Task =>
+    /** `POST` with a body that isn't valid JSON, to test how the API rejects it. */
+    postRaw: <E extends Endpoint>(endpoint: E, text: string, options: RequestOptions<E> = {}): Task =>
         Task.where(
-            `#actor calls ${endpoint.metodo} ${endpoint.ruta} with a raw body`,
+            `#actor calls ${endpoint.method} ${endpoint.path} with a raw body`,
             Send.a(
-                PostRequest.to(rutaDe(endpoint, opciones.ruta))
-                    .with(texto)
+                PostRequest.to(pathOf(endpoint, options.pathParams))
+                    .with(text)
                     .using({
-                        ...configDe(endpoint, opciones, { 'Content-Type': 'application/json' }),
-                        // Sin esto axios intentaría serializar el texto otra vez.
+                        ...configOf(endpoint, options, { 'Content-Type': 'application/json' }),
+                        // Without this axios would try to serialize the text again.
                         transformRequest: [(data: unknown) => data],
                     }),
             ),
-            ...validarLaForma(endpoint),
+            ...validateShape(endpoint),
         ),
 
-    /** `GET` a una ruta que **no** está en el contrato (para el 404 de ruta desconocida). */
-    getFueraDelContrato: (ruta: string): Task =>
+    /** `GET` to a path that is **not** in the contract (for the unknown-route 404). */
+    getOutsideContract: (path: string): Task =>
         Task.where(
-            `#actor calls GET ${ruta}`,
-            Send.a(GetRequest.to(ruta).using({ headers: { Accept: 'application/json' } })),
-            Ensure.that(violacionesDe(Esquemas.Problem, 'Problem'), equals([])),
+            `#actor calls GET ${path}`,
+            Send.a(GetRequest.to(path).using({ headers: { Accept: 'application/json' } })),
+            Ensure.that(violationsOf(Schemas.Problem, 'Problem'), equals([])),
         ),
 };

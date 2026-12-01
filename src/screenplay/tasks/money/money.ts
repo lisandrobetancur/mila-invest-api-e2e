@@ -1,0 +1,42 @@
+import { Task, the } from '@serenity-js/core';
+
+import type { Deposit } from '../../../api/schemas';
+import { Endpoints } from '../../contract/contract.generated';
+import { Http } from '../../interactions/Http';
+import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
+import { ifHappyPath, verifyResponse } from '../common';
+
+/**
+ * `MakeDeposit.amount('1000000').in('COP')`. The amount travels as a decimal
+ * string, as the contract requires.
+ *
+ * By default expects 201 and a deposit in that currency. The amount is not part
+ * of the default: `"1000000"` is sent and the API responds `"1000000.00"`; amounts
+ * are compared with `Amount`. The deposit is saved by `RememberDeposit`.
+ */
+export const MakeDeposit = {
+    amount: (amount: string) => ({
+        in: (
+            currency: string,
+            expectedStatus: number = HttpStatus.Created,
+            expectedResponse: ExpectedResponse | undefined = ifHappyPath(
+                expectedStatus,
+                HttpStatus.Created,
+                hasFields<Deposit>({ type: 'DEPOSIT', currency: currency as Deposit['currency'] }),
+            ),
+        ): Task =>
+            Task.where(
+                the`#actor deposits ${amount} ${currency}`,
+                Http.post(Endpoints.postAccountsByCurrencyDeposits, { amount }, { pathParams: { currency } }),
+                ...verifyResponse(expectedStatus, expectedResponse),
+            ),
+    }),
+};
+
+/** `GET /accounts`: to read the balance with `Amount.availableIn(…)`. */
+export const ViewBalances = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    Task.where(
+        the`#actor consults their balances`,
+        Http.get(Endpoints.getAccounts),
+        ...verifyResponse(expectedStatus, expectedResponse),
+    );

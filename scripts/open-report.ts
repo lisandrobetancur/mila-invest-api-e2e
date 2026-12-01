@@ -1,37 +1,37 @@
 /**
- * Abre `reports/serenity-js/index.html` con el navegador por defecto, como
- * archivo local (`file://`), sin levantar un servidor.
+ * Opens `reports/serenity-js/index.html` in the default browser, as a local
+ * file (`file://`), without starting a server.
  *
  * ```bash
  * npm run report
  * ```
  *
- * El reporte es autocontenido, así que no necesita servidor. Si todavía no
- * hay reporte, avisa y termina con error.
+ * The report is self-contained, so it needs no server. If there is no report
+ * yet, it says so and exits with an error.
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-const reporte = path.resolve(__dirname, '../reports/serenity-js/index.html');
+const report = path.resolve(__dirname, '../reports/serenity-js/index.html');
 
-if (!existsSync(reporte)) {
-    console.error(`No hay reporte en ${reporte}. Corré primero \`npm test\`.`);
+if (!existsSync(report)) {
+    console.error(`No report at ${report}. Run \`npm test\` first.`);
     process.exit(1);
 }
 
-const [comando, ...argumentos] =
+const [command, ...args] =
     process.platform === 'darwin'
-        ? ['open', reporte]
+        ? ['open', report]
         : process.platform === 'win32'
-          ? ['cmd', '/c', 'start', '""', reporte]
-          : ['xdg-open', reporte];
+          ? ['cmd', '/c', 'start', '""', report]
+          : ['xdg-open', report];
 
-spawn(comando, argumentos, { stdio: 'ignore', detached: true })
+spawn(command, args, { stdio: 'ignore', detached: true })
     .on('error', (error) => {
-        console.error(`No pude abrir el reporte (${error.message}). Abrilo a mano: ${reporte}`);
+        console.error(`Could not open the report (${error.message}). Open it by hand: ${report}`);
         process.exitCode = 1;
     })
     .unref();
 
-console.log(`Reporte: ${reporte}`);
+console.log(`Report: ${report}`);

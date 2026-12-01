@@ -9,14 +9,14 @@ preguntas y adaptadores. Ninguna tarea ni spec repite estos detalles.
 
 | Pregunta | Respuesta | Dónde vive |
 |---|---|---|
-| ¿Qué devuelve `POST /auth/login`? | `200 { access_token, refresh_token, token_type: "bearer", expires_in: 900 }`, en la raíz del cuerpo | `tasks/comun.ts` (`RecordarLosTokens`) |
-| ¿Y `POST /auth/register` y `POST /_testing/users`? | `201 { user, tokens }`: el mismo par, bajo `tokens` | `tasks/comun.ts` (`RecordarLaSesion`) |
-| ¿Cuánto dura el access? | 15 minutos (`expires_in: 900`, `JWT_ACCESS_TTL_SECONDS`) | `spec/acceso/iniciar-sesion.spec.ts` lo afirma |
+| ¿Qué devuelve `POST /auth/login`? | `200 { access_token, refresh_token, token_type: "bearer", expires_in: 900 }`, en la raíz del cuerpo | `tasks/common.ts` (`RememberTokens`) |
+| ¿Y `POST /auth/register` y `POST /_testing/users`? | `201 { user, tokens }`: el mismo par, bajo `tokens` | `tasks/common.ts` (`RememberSession`) |
+| ¿Cuánto dura el access? | 15 minutos (`expires_in: 900`, `JWT_ACCESS_TTL_SECONDS`) | `spec/access/sign-in.spec.ts` lo afirma |
 | ¿Cómo se manda? | `Authorization: Bearer <access_token>` | `interactions/Http.ts`, solo si el contrato marca la operación con `security` |
-| ¿Token ausente? | `401 AUTH_TOKEN_INVALID`, `detail: "Falta el access token"` | `questions/api/Errores.ts` |
+| ¿Token ausente? | `401 AUTH_TOKEN_INVALID`, `detail: "Falta el access token"` | `questions/api/Errors.ts` |
 | ¿Token inválido? | `401 AUTH_TOKEN_INVALID`, `detail: "El access token no es válido"` | ídem |
-| ¿Token vencido? | `401 AUTH_TOKEN_EXPIRED`. La API verifica el `exp` con su reloj inyectable, así que se prueba adelantando `POST /_testing/clock` | `spec/acceso/token-vencido.serial.spec.ts` |
-| ¿Refresh? | Rota: devuelve un par nuevo y revoca el usado. Reusar uno ya usado → `401 AUTH_REFRESH_INVALID` **y revoca toda la cadena** (el par nuevo tampoco sirve) | `spec/acceso/sesiones.spec.ts` |
+| ¿Token vencido? | `401 AUTH_TOKEN_EXPIRED`. La API verifica el `exp` con su reloj inyectable, así que se prueba adelantando `POST /_testing/clock` | `spec/access/expired-token.serial.spec.ts` |
+| ¿Refresh? | Rota: devuelve un par nuevo y revoca el usado. Reusar uno ya usado → `401 AUTH_REFRESH_INVALID` **y revoca toda la cadena** (el par nuevo tampoco sirve) | `spec/access/sessions.spec.ts` |
 | ¿Logout? | `POST /auth/logout` con token **y** `{ refresh_token }` (sin cuerpo → 422). `204`; el refresh queda revocado (`refresh_tokens.revoked_at`) | ídem |
 | ¿El access sigue sirviendo después del logout? | **Sí**: es un JWT sin estado y vive hasta su `exp`. No se prueba como requisito; ver pedidos al final | — |
 
@@ -36,12 +36,12 @@ Todos los `/_testing` están exentos del rate limit.
 **Estrategia (confirmada):** cada escenario crea su propio usuario con
 `/_testing/users` (o `/auth/register` con email y documento únicos) y afirma
 solo sobre sus datos. Las preguntas de base filtran siempre por el
-`usuarioId` del actor. Así el proyecto `api` corre con `fullyParallel`.
+`userId` del actor. Así el proyecto `api` corre con `fullyParallel`.
 
 Lo que toca estado global (reloj, mercado, precios, reset) va en
 `*.serial.spec.ts`, en el proyecto `api-serial`: un worker y
 `dependencies: ['api']`, o sea **después** de que termina el paralelo. Cada
-spec serial devuelve el control en su `afterEach` (`DevolverElControl`).
+spec serial devuelve el control en su `afterEach` (`RestoreControl`).
 Consecuencia de `dependencies`: si el proyecto `api` falla, Playwright no
 corre `api-serial`. Para correrlo solo: `npm run test:serial`.
 
@@ -61,9 +61,9 @@ que listarlo es determinístico.
   `JSON.parse` cambiaría; con esta API ningún monto lo necesita, pero queda
   como red si alguno pasara a número.
 - `pg` devuelve `NUMERIC` y `BIGINT` como **texto** (`"8000000.0000"`, `"2"`).
-- Toda comparación de montos pasa por `Decimal` (`questions/api/Monto.ts`):
-  `Monto.*` devuelve la forma canónica (`"45.00"`, conservando decimales
-  significativos de más), y `esElMonto` compara por valor.
+- Toda comparación de montos pasa por `Decimal` (`questions/api/Amount.ts`):
+  `Amount.*` devuelve la forma canónica (`"45.00"`, conservando decimales
+  significativos de más), y `isAmount` compara por valor.
 
 ## 4. Base de datos
 
@@ -85,7 +85,7 @@ Columnas que lee la suite (`questions/db/index.ts`):
 
 Ojo: un usuario de `/_testing/users` con posiciones ya tiene órdenes `BUY` y
 depósitos extra (los que fondean esas compras). Por eso las ventas se cuentan
-con `Cantidad.deOrdenes('SELL')`.
+con `Count.ofOrders('SELL')`.
 
 La suite se conecta con una sesión `default_transaction_read_only=on`: no
 puede escribir aunque quiera.
@@ -114,7 +114,7 @@ Todo error es `application/problem+json` con la forma `Problem`:
 | 409 | Email o documento repetido | `AUTH_EMAIL_TAKEN`, `AUTH_DOCUMENT_TAKEN` |
 | 422 | Validación (con `errors[]` por campo) y reglas de negocio detectadas antes de crear la orden (con `errors: [{ field: "quantity", code: "TOO_LARGE" }]`) | `VALIDATION_ERROR`, `INSUFFICIENT_FUNDS`, `INSUFFICIENT_POSITION`, `MARKET_CLOSED` |
 
-El mapa código → estado está en `questions/api/Errores.ts`. Además, cada
+El mapa código → estado está en `questions/api/Errors.ts`. Además, cada
 llamada de `Http` valida el cuerpo: las respuestas exitosas contra su esquema
 del contrato y los errores contra `Problem`.
 
@@ -133,10 +133,10 @@ del contrato y los errores contra `Problem`.
 - Los precios son función del minuto: dos llamadas seguidas pueden ver
   precios distintos. Los escenarios en paralelo comparan dentro de una misma
   respuesta (o contra el `total` que devolvió la orden); los que comparan dos
-  respuestas detienen el reloj (`resumen.serial.spec.ts`).
+  respuestas detienen el reloj (`summary.serial.spec.ts`).
 - Comisión en Colombia: 0,30 % del bruto con mínimo COP 5.000; precio de
   ejecución = último ± 0,10 %. Con el precio congelado los montos se calculan a
-  mano (`precio-congelado.serial.spec.ts`).
+  mano (`frozen-price.serial.spec.ts`).
 
 ### Rate limits
 
@@ -166,9 +166,9 @@ Si alguna vez aparece un `429 RATE_LIMITED`, se puede subir el límite con
    cliente que no manda cuerpo se lleva una sorpresa.
 5. **Estado por código de error.** El OpenAPI enumera los `code` de `Problem`
    pero no los ata a un estado; la suite mantiene esa tabla a mano
-   (`Errores.ts`). Un `x-status` por código en el OpenAPI permitiría
+   (`Errors.ts`). Un `x-status` por código en el OpenAPI permitiría
    generarla con `contract:sync`.
 6. **Esquemas con nombre.** Salvo `Problem`, los esquemas del OpenAPI van
    en línea. Con `components.schemas` (`Order`, `Instrument`, `Transaction`…)
    los tipos generados tendrían nombres de dominio en vez de nombres de
-   operación (`Esquemas.postOrders`).
+   operación (`Schemas.postOrders`).

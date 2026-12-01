@@ -1,16 +1,16 @@
 /**
- * Playwright Test corre la suite; Serenity/JS agrega Screenplay y su reporte HTML.
+ * Playwright Test runs the suite; Serenity/JS adds Screenplay and its HTML report.
  *
- * Dos proyectos, porque todos los escenarios comparten una base:
+ * Two projects, because all scenarios share one database:
  *
- * - `api`: el grueso, en paralelo. Cada escenario crea su propio usuario y
- *   afirma solo sobre sus datos, así que el orden no importa.
- * - `api-serial`: los `*.serial.spec.ts`, que tocan estado global de la API
- *   (reloj, mercado, precios congelados, reset). Un solo worker y **después**
- *   de `api` (`dependencies`), para no mezclarse nunca con el resto.
+ * - `api`: the bulk, in parallel. Each scenario creates its own user and
+ *   asserts only on its own data, so order doesn't matter.
+ * - `api-serial`: the `*.serial.spec.ts` files, which touch the API's global
+ *   state (clock, market, frozen prices, reset). A single worker and **after**
+ *   `api` (`dependencies`), so they never mix with the rest.
  *
- * Pasar `--reporter=…` por línea de comandos reemplaza los reporters de acá, y
- * entonces no se genera el reporte de Serenity/JS.
+ * Passing `--reporter=…` on the command line replaces the reporters here, and
+ * then the Serenity/JS report is not generated.
  */
 import { defineConfig } from '@playwright/test';
 import type { SerenityFixtures, SerenityWorkerFixtures } from '@serenity-js/playwright-test';
@@ -37,16 +37,16 @@ export default defineConfig<SerenityFixtures, SerenityWorkerFixtures>({
             {
                 crew: [
                     '@serenity-js/console-reporter',
-                    // El reporte HTML de Serenity/JS: un `index.html` autocontenido que
-                    // genera la propia corrida. No necesita Java ni el CLI de Serenity BDD.
+                    // The Serenity/JS HTML report: a self-contained `index.html` generated
+                    // by the run itself. It needs neither Java nor the Serenity BDD CLI.
                     [
                         '@serenity-js/html-reporter',
                         {
                             outputDirectory: './reports/serenity-js',
                             specDirectory: './spec',
                             title: 'MILA Invest · API',
-                            // Cuántas corridas acumula (`REPORT_HISTORY`, 5 por defecto).
-                            // Sin límite `data.js` crece sin parar. `npm run clean` lo reinicia.
+                            // How many runs it accumulates (`REPORT_HISTORY`, 5 by default).
+                            // Without a limit `data.js` grows forever. `npm run clean` resets it.
                             maxHistory: env.reportHistory,
                         },
                     ],
@@ -58,8 +58,8 @@ export default defineConfig<SerenityFixtures, SerenityWorkerFixtures>({
     use: {
         baseURL: env.baseUrl,
         defaultActorName: 'Licho',
-        // Solo API: sin fotógrafo (necesita una página). El reporte trae las
-        // peticiones y respuestas de cada `Send`.
+        // API only: no photographer (it needs a page). The report includes the
+        // requests and responses of each `Send`.
         crew: [],
     },
 

@@ -1,17 +1,17 @@
 /**
- * Preguntas de **lectura** sobre la base de la API. Es el único lugar de la
- * suite con SQL (más `src/database`), siempre con parámetros posicionales
- * (`$1`), nunca interpolado. Los nombres de tablas y columnas salen del
- * esquema real (`mila-invest-api/drizzle/0000_init.sql`), ver
+ * **Read** questions about the API's database. This is the only place in the
+ * suite with SQL (plus `src/database`), always with positional parameters
+ * (`$1`), never interpolated. Table and column names come from the real
+ * schema (`mila-invest-api/drizzle/0000_init.sql`), see
  * `docs/api-notes.md`.
  *
- * Todas se refieren a los datos **del actor**: leen su `usuarioId` de las
- * notas, así cada escenario afirma solo sobre lo suyo y la suite corre en
- * paralelo sin pisarse.
+ * They all refer to the **actor's** data: they read its `userId` from the
+ * notes, so each scenario asserts only about its own data and the suite runs
+ * in parallel without collisions.
  *
- * Cada pregunta corre su consulta en cada uso. Las escrituras de la API son
- * inmediatas: una respuesta 201 llega después del commit, no hace falta
- * reintentar (paso 0, punto 5).
+ * Each question runs its query on every use. The API's writes are
+ * immediate: a 201 response arrives after the commit, there is no need to
+ * retry (step 0, point 5).
  */
 import {
     type Answerable,
@@ -24,12 +24,12 @@ import {
 import Decimal from 'decimal.js';
 
 import { QueryDatabase } from '../../abilities/QueryDatabase';
-import { notas } from '../../notes/NotasDeSesion';
-import { canonico } from '../api/Monto';
+import { notes } from '../../notes/SessionNotes';
+import { canonical } from '../api/Amount';
 
-// ---------- filas, con los tipos que devuelve `pg` (NUMERIC y BIGINT como texto) ----------
+// ---------- rows, with the types `pg` returns (NUMERIC and BIGINT as text) ----------
 
-export type FilaDeUsuario = {
+export type UserRow = {
     id: string;
     email: string;
     password_hash: string;
@@ -40,7 +40,7 @@ export type FilaDeUsuario = {
     document_last4: string;
 };
 
-export type FilaDeOrden = {
+export type OrderRow = {
     id: string;
     instrument_id: string;
     side: string;
@@ -55,14 +55,14 @@ export type FilaDeOrden = {
     reject_code: string | null;
 };
 
-export type FilaDeTransaccion = {
+export type TransactionRow = {
     type: string;
     amount: string;
     currency: string;
     order_id: string | null;
 };
 
-export type FilaDePosicion = {
+export type PositionRow = {
     instrument_id: string;
     quantity: string;
     avg_cost: string;
@@ -72,204 +72,204 @@ export type FilaDePosicion = {
 // ---------- SQL ----------
 
 const Sql = {
-    usuarioPorId: `
+    userById: `
         SELECT id, email, password_hash, full_name, country, base_currency, document_type, document_last4
         FROM users WHERE id = $1`,
-    usuariosPorEmail: 'SELECT COUNT(*) AS total FROM users WHERE email = $1',
-    ordenPorId: `
+    usersByEmail: 'SELECT COUNT(*) AS total FROM users WHERE email = $1',
+    orderById: `
         SELECT id, instrument_id, side, type, quantity, status, executed_price, gross, commission, total,
                currency, reject_code
         FROM orders WHERE id = $1 AND user_id = $2`,
-    ordenesDelUsuario: 'SELECT COUNT(*) AS total FROM orders WHERE user_id = $1',
-    ordenesDelUsuarioPorLado: 'SELECT COUNT(*) AS total FROM orders WHERE user_id = $1 AND side = $2',
-    transaccionesDeLaOrden: `
+    userOrders: 'SELECT COUNT(*) AS total FROM orders WHERE user_id = $1',
+    userOrdersBySide: 'SELECT COUNT(*) AS total FROM orders WHERE user_id = $1 AND side = $2',
+    orderTransactions: `
         SELECT type, amount, currency, order_id
         FROM transactions WHERE order_id = $1 AND user_id = $2 ORDER BY type`,
-    transaccionesDelUsuario: 'SELECT COUNT(*) AS total FROM transactions WHERE user_id = $1',
-    transaccionesDelUsuarioPorTipo: 'SELECT COUNT(*) AS total FROM transactions WHERE user_id = $1 AND type = $2',
-    posicion: `
+    userTransactions: 'SELECT COUNT(*) AS total FROM transactions WHERE user_id = $1',
+    userTransactionsByType: 'SELECT COUNT(*) AS total FROM transactions WHERE user_id = $1 AND type = $2',
+    position: `
         SELECT instrument_id, quantity, avg_cost, currency
         FROM positions WHERE user_id = $1 AND instrument_id = $2`,
-    posicionesDelUsuario: `
+    userPositions: `
         SELECT instrument_id, quantity, avg_cost, currency
         FROM positions WHERE user_id = $1 ORDER BY instrument_id`,
-    saldo: 'SELECT available FROM accounts WHERE user_id = $1 AND currency = $2',
-    sesionesActivas: 'SELECT COUNT(*) AS total FROM refresh_tokens WHERE user_id = $1 AND revoked_at IS NULL',
+    balance: 'SELECT available FROM accounts WHERE user_id = $1 AND currency = $2',
+    activeSessions: 'SELECT COUNT(*) AS total FROM refresh_tokens WHERE user_id = $1 AND revoked_at IS NULL',
 } as const;
 
-// ---------- ayudas ----------
+// ---------- helpers ----------
 
 type Actor = AnswersQuestions & UsesAbilities;
 
-const usuarioDelActor = (actor: Actor): Promise<string> => actor.answer(notas().get('usuarioId'));
+const actorUserId = (actor: Actor): Promise<string> => actor.answer(notes().get('userId'));
 
-const consultar = <T extends Record<string, unknown>>(
+const query = <T extends Record<string, unknown>>(
     actor: Actor,
     sql: string,
     params: readonly unknown[],
 ): Promise<T[]> => QueryDatabase.as(actor).rows<T>('mila', sql, params);
 
-/** Una fila que falta fallaría después como "Cannot read properties of undefined": mejor decirlo acá. */
-const laUnica = <T>(filas: T[], que: string): T => {
-    const [fila] = filas;
-    if (fila === undefined) throw new Error(`No hay fila en la base: ${que}`);
-    return fila;
+/** A missing row would later fail as "Cannot read properties of undefined": better to say so here. */
+const theOnly = <T>(rows: T[], what: string): T => {
+    const [row] = rows;
+    if (row === undefined) throw new Error(`No row in the database: ${what}`);
+    return row;
 };
 
-/** `COUNT(*)` llega como texto (`bigint`): se convierte acá, no en el SQL. */
-const contar = async (actor: Actor, sql: string, params: readonly unknown[]): Promise<number> =>
-    Number((await consultar<{ total: string }>(actor, sql, params))[0]?.total ?? 0);
+/** `COUNT(*)` arrives as text (`bigint`): it is converted here, not in the SQL. */
+const count = async (actor: Actor, sql: string, params: readonly unknown[]): Promise<number> =>
+    Number((await query<{ total: string }>(actor, sql, params))[0]?.total ?? 0);
 
-// ---------- preguntas ----------
+// ---------- questions ----------
 
-// Cada búsqueda devuelve las filas tal cual; `Fila` exige que haya una y `FilaOpcional` admite que no.
+// Each lookup returns the rows as they are; `Row` requires one and `OptionalRow` allows none.
 
-const filasDelUsuario = async (actor: Actor): Promise<{ filas: FilaDeUsuario[]; que: string }> => {
-    const id = await usuarioDelActor(actor);
-    return { filas: await consultar<FilaDeUsuario>(actor, Sql.usuarioPorId, [id]), que: `users.id = ${id}` };
+const userRows = async (actor: Actor): Promise<{ rows: UserRow[]; what: string }> => {
+    const id = await actorUserId(actor);
+    return { rows: await query<UserRow>(actor, Sql.userById, [id]), what: `users.id = ${id}` };
 };
 
-const filasDeLaUltimaOrden = async (actor: Actor): Promise<{ filas: FilaDeOrden[]; que: string }> => {
-    const orden = await actor.answer(notas().get('ultimaOrden'));
+const lastOrderRows = async (actor: Actor): Promise<{ rows: OrderRow[]; what: string }> => {
+    const order = await actor.answer(notes().get('lastOrder'));
     return {
-        filas: await consultar<FilaDeOrden>(actor, Sql.ordenPorId, [orden.id, await usuarioDelActor(actor)]),
-        que: `orders.id = ${orden.id}`,
+        rows: await query<OrderRow>(actor, Sql.orderById, [order.id, await actorUserId(actor)]),
+        what: `orders.id = ${order.id}`,
     };
 };
 
-const filasDeLaPosicion = async (
+const positionRows = async (
     actor: Actor,
-    instrumento: Answerable<string>,
-): Promise<{ filas: FilaDePosicion[]; que: string }> => {
-    const id = await actor.answer(instrumento);
+    instrument: Answerable<string>,
+): Promise<{ rows: PositionRow[]; what: string }> => {
+    const id = await actor.answer(instrument);
     return {
-        filas: await consultar<FilaDePosicion>(actor, Sql.posicion, [await usuarioDelActor(actor), id]),
-        que: `positions de ${id}`,
+        rows: await query<PositionRow>(actor, Sql.position, [await actorUserId(actor), id]),
+        what: `positions of ${id}`,
     };
 };
 
 /**
- * Una fila que **tiene que estar**, para leerle un campo
- * (`Fila.delUsuario().email`). Si falta, lo dice con un error claro.
+ * A row that **must exist**, to read a field from it
+ * (`Row.ofUser().email`). If it is missing, it says so with a clear error.
  */
-export const Fila = {
-    /** La fila del usuario del actor en `users`. */
-    delUsuario: (): QuestionAdapter<FilaDeUsuario> =>
-        Question.about('la fila de #actor en users', async (actor) => {
-            const { filas, que } = await filasDelUsuario(actor);
-            return laUnica(filas, que);
+export const Row = {
+    /** The row of the actor's user in `users`. */
+    ofUser: (): QuestionAdapter<UserRow> =>
+        Question.about('the row of #actor in users', async (actor) => {
+            const { rows, what } = await userRows(actor);
+            return theOnly(rows, what);
         }),
 
-    /** La fila de la última orden que la API le aceptó al actor. */
-    deLaUltimaOrden: (): QuestionAdapter<FilaDeOrden> =>
-        Question.about('la fila de la última orden en orders', async (actor) => {
-            const { filas, que } = await filasDeLaUltimaOrden(actor);
-            return laUnica(filas, que);
+    /** The row of the last order the API accepted from the actor. */
+    ofLastOrder: (): QuestionAdapter<OrderRow> =>
+        Question.about('the row of the last order in orders', async (actor) => {
+            const { rows, what } = await lastOrderRows(actor);
+            return theOnly(rows, what);
         }),
 
-    /** La posición del actor en un instrumento. */
-    deLaPosicionEn: (instrumento: Answerable<string>): QuestionAdapter<FilaDePosicion> =>
-        Question.about('la fila de la posición en positions', async (actor) => {
-            const { filas, que } = await filasDeLaPosicion(actor, instrumento);
-            return laUnica(filas, que);
+    /** The actor's position in an instrument. */
+    ofPositionIn: (instrument: Answerable<string>): QuestionAdapter<PositionRow> =>
+        Question.about('the row of the position in positions', async (actor) => {
+            const { rows, what } = await positionRows(actor, instrument);
+            return theOnly(rows, what);
         }),
 };
 
 /**
- * La misma fila, o `null` si no está. No falla: es lo que usan las tareas
- * `Verificar…EnLaBase`, que afirman con `isPresent()` y con su `expectedRecord`.
+ * The same row, or `null` if it is missing. It doesn't fail: it is what the
+ * `Verify…InDatabase` tasks use, asserting with `isPresent()` and their `expectedRecord`.
  */
-export const FilaOpcional = {
-    delUsuario: (): QuestionAdapter<FilaDeUsuario | null> =>
-        Question.about<FilaDeUsuario | null>('the user of #actor in the database', async (actor) =>
-            (await filasDelUsuario(actor)).filas[0] ?? null,
+export const OptionalRow = {
+    ofUser: (): QuestionAdapter<UserRow | null> =>
+        Question.about<UserRow | null>('the user of #actor in the database', async (actor) =>
+            (await userRows(actor)).rows[0] ?? null,
         ),
 
-    deLaUltimaOrden: (): QuestionAdapter<FilaDeOrden | null> =>
-        Question.about<FilaDeOrden | null>('the last order of #actor in the database', async (actor) =>
-            (await filasDeLaUltimaOrden(actor)).filas[0] ?? null,
+    ofLastOrder: (): QuestionAdapter<OrderRow | null> =>
+        Question.about<OrderRow | null>('the last order of #actor in the database', async (actor) =>
+            (await lastOrderRows(actor)).rows[0] ?? null,
         ),
 
-    deLaPosicionEn: (instrumento: Answerable<string>): QuestionAdapter<FilaDePosicion | null> =>
-        Question.about<FilaDePosicion | null>('the position of #actor in the database', async (actor) =>
-            (await filasDeLaPosicion(actor, instrumento)).filas[0] ?? null,
+    ofPositionIn: (instrument: Answerable<string>): QuestionAdapter<PositionRow | null> =>
+        Question.about<PositionRow | null>('the position of #actor in the database', async (actor) =>
+            (await positionRows(actor, instrument)).rows[0] ?? null,
         ),
 };
 
-export const Filas = {
-    /** Las transacciones de la última orden (`BUY`/`SELL` y `FEE`), ordenadas por tipo. */
-    deTransaccionesDeLaUltimaOrden: (): QuestionAdapter<FilaDeTransaccion[]> =>
-        Question.about('las transacciones de la última orden en transactions', async (actor) => {
-            const orden = await actor.answer(notas().get('ultimaOrden'));
-            return consultar<FilaDeTransaccion>(actor, Sql.transaccionesDeLaOrden, [orden.id, await usuarioDelActor(actor)]);
+export const Rows = {
+    /** The transactions of the last order (`BUY`/`SELL` and `FEE`), sorted by type. */
+    ofLastOrderTransactions: (): QuestionAdapter<TransactionRow[]> =>
+        Question.about('the transactions of the last order in transactions', async (actor) => {
+            const order = await actor.answer(notes().get('lastOrder'));
+            return query<TransactionRow>(actor, Sql.orderTransactions, [order.id, await actorUserId(actor)]);
         }),
 
-    /** Los tipos de las transacciones de la última orden (`['BUY', 'FEE']`). */
-    tiposDeTransaccionesDeLaUltimaOrden: (): QuestionAdapter<string[]> =>
-        Question.about('los tipos de transacción de la última orden en transactions', async (actor) =>
-            (await actor.answer(Filas.deTransaccionesDeLaUltimaOrden())).map((fila) => fila.type),
+    /** The types of the last order's transactions (`['BUY', 'FEE']`). */
+    lastOrderTransactionTypes: (): QuestionAdapter<string[]> =>
+        Question.about('the transaction types of the last order in transactions', async (actor) =>
+            (await actor.answer(Rows.ofLastOrderTransactions())).map((row) => row.type),
         ),
 
-    /** Las posiciones del actor como `INSTRUMENTO:cantidad`, por instrumento. */
-    dePosiciones: (): QuestionAdapter<string[]> =>
-        Question.about('las posiciones de #actor en positions', async (actor) =>
-            (await consultar<FilaDePosicion>(actor, Sql.posicionesDelUsuario, [await usuarioDelActor(actor)])).map(
-                (fila) => `${fila.instrument_id}:${fila.quantity}`,
+    /** The actor's positions as `INSTRUMENT:quantity`, by instrument. */
+    ofPositions: (): QuestionAdapter<string[]> =>
+        Question.about('the positions of #actor in positions', async (actor) =>
+            (await query<PositionRow>(actor, Sql.userPositions, [await actorUserId(actor)])).map(
+                (row) => `${row.instrument_id}:${row.quantity}`,
             ),
         ),
 };
 
-export const Cantidad = {
-    /** Órdenes del actor; con `lado`, solo las de compra (`BUY`) o venta (`SELL`). */
-    deOrdenes: (lado?: 'BUY' | 'SELL'): QuestionAdapter<number> =>
-        Question.about(`la cantidad de órdenes${lado ? ` ${lado}` : ''} de #actor en la base`, async (actor) => {
-            const id = await usuarioDelActor(actor);
-            return lado === undefined
-                ? contar(actor, Sql.ordenesDelUsuario, [id])
-                : contar(actor, Sql.ordenesDelUsuarioPorLado, [id, lado]);
+export const Count = {
+    /** The actor's orders; with `side`, only buys (`BUY`) or sells (`SELL`). */
+    ofOrders: (side?: 'BUY' | 'SELL'): QuestionAdapter<number> =>
+        Question.about(`the number of${side ? ` ${side}` : ''} orders of #actor in the database`, async (actor) => {
+            const id = await actorUserId(actor);
+            return side === undefined
+                ? count(actor, Sql.userOrders, [id])
+                : count(actor, Sql.userOrdersBySide, [id, side]);
         }),
 
-    deTransacciones: (tipo?: 'DEPOSIT' | 'BUY' | 'SELL' | 'FEE'): QuestionAdapter<number> =>
-        Question.about(`la cantidad de transacciones${tipo ? ` ${tipo}` : ''} de #actor en la base`, async (actor) => {
-            const id = await usuarioDelActor(actor);
-            return tipo === undefined
-                ? contar(actor, Sql.transaccionesDelUsuario, [id])
-                : contar(actor, Sql.transaccionesDelUsuarioPorTipo, [id, tipo]);
+    ofTransactions: (type?: 'DEPOSIT' | 'BUY' | 'SELL' | 'FEE'): QuestionAdapter<number> =>
+        Question.about(`the number of${type ? ` ${type}` : ''} transactions of #actor in the database`, async (actor) => {
+            const id = await actorUserId(actor);
+            return type === undefined
+                ? count(actor, Sql.userTransactions, [id])
+                : count(actor, Sql.userTransactionsByType, [id, type]);
         }),
 
-    deUsuariosConEmail: (email: Answerable<string>): QuestionAdapter<number> =>
-        Question.about('la cantidad de usuarios con ese email en la base', async (actor) =>
-            contar(actor, Sql.usuariosPorEmail, [(await actor.answer(email)).toLowerCase()]),
+    ofUsersWithEmail: (email: Answerable<string>): QuestionAdapter<number> =>
+        Question.about('the number of users with that email in the database', async (actor) =>
+            count(actor, Sql.usersByEmail, [(await actor.answer(email)).toLowerCase()]),
         ),
 
-    /** Refresh tokens del actor sin revocar: sus sesiones vivas. */
-    deSesionesActivas: (): QuestionAdapter<number> =>
-        Question.about('la cantidad de sesiones activas de #actor en la base', async (actor) =>
-            contar(actor, Sql.sesionesActivas, [await usuarioDelActor(actor)]),
+    /** The actor's unrevoked refresh tokens: its live sessions. */
+    ofActiveSessions: (): QuestionAdapter<number> =>
+        Question.about('the number of active sessions of #actor in the database', async (actor) =>
+            count(actor, Sql.activeSessions, [await actorUserId(actor)]),
         ),
 };
 
-export const Existe = {
-    laPosicionEn: (instrumento: Answerable<string>): QuestionAdapter<boolean> =>
-        Question.about('si existe la posición en la base', async (actor) => {
-            const filas = await consultar(actor, Sql.posicion, [await usuarioDelActor(actor), await actor.answer(instrumento)]);
-            return filas.length > 0;
+export const Exists = {
+    positionIn: (instrument: Answerable<string>): QuestionAdapter<boolean> =>
+        Question.about('whether the position exists in the database', async (actor) => {
+            const rows = await query(actor, Sql.position, [await actorUserId(actor), await actor.answer(instrument)]);
+            return rows.length > 0;
         }),
 };
 
-export const Saldo = {
-    /** Lo que movió la última orden en el saldo del actor: la suma de sus transacciones, con signo. */
-    movidoPorLaUltimaOrden: (): QuestionAdapter<string> =>
-        Question.about('lo que movió la última orden según transactions', async (actor) => {
-            const filas = await actor.answer(Filas.deTransaccionesDeLaUltimaOrden());
-            return canonico(filas.reduce((total, fila) => total.plus(fila.amount), new Decimal(0)));
+export const Balance = {
+    /** What the last order moved in the actor's balance: the signed sum of its transactions. */
+    movedByLastOrder: (): QuestionAdapter<string> =>
+        Question.about('what the last order moved according to transactions', async (actor) => {
+            const rows = await actor.answer(Rows.ofLastOrderTransactions());
+            return canonical(rows.reduce((total, row) => total.plus(row.amount), new Decimal(0)));
         }),
 
-    /** El saldo disponible del actor en una moneda, según `accounts.available`, en forma canónica. */
-    enLaBase: (moneda: string): QuestionAdapter<string> =>
-        Question.about(`el saldo disponible en ${moneda} según la base`, async (actor) => {
-            const id = await usuarioDelActor(actor);
-            const fila = laUnica(await consultar<{ available: string }>(actor, Sql.saldo, [id, moneda]), `accounts ${moneda} de ${id}`);
-            return canonico(fila.available);
+    /** The actor's available balance in a currency, per `accounts.available`, in canonical form. */
+    inDatabase: (currency: string): QuestionAdapter<string> =>
+        Question.about(`the available balance in ${currency} according to the database`, async (actor) => {
+            const id = await actorUserId(actor);
+            const row = theOnly(await query<{ available: string }>(actor, Sql.balance, [id, currency]), `accounts ${currency} of ${id}`);
+            return canonical(row.available);
         }),
 };

@@ -1,17 +1,17 @@
 /**
- * La **única** extensión del `test` de `@serenity-js/playwright-test`. Los
- * specs importan `describe`, `it` y los hooks de acá, nunca de
+ * The **only** extension of `@serenity-js/playwright-test`'s `test`. Specs
+ * import `describe`, `it` and the hooks from here, never from
  * `@playwright/test`.
  *
- * - `databases`: un cliente por base y por worker, cerrado en el teardown.
- * - `axios`: `baseURL` de `env.ts`, JSON lossless (los montos conservan todos
- *   sus dígitos) y `validateStatus: () => true` (los estados los verifican las
- *   tareas, no axios).
- * - `actors`: un cast **solo de API**. El de Serenity/JS le da a cada actor
- *   `BrowseTheWebWithPlaywright`, que abre una página por test.
- * - `browser`: un sustituto. Serenity/JS pide el navegador del worker solo para
- *   etiquetar el reporte con su versión; sin esto lanzaría un Chromium por
- *   worker en una suite que nunca abre una página.
+ * - `databases`: one client per database and per worker, closed in the teardown.
+ * - `axios`: `baseURL` from `env.ts`, lossless JSON (amounts keep all their
+ *   digits) and `validateStatus: () => true` (the tasks verify the statuses,
+ *   not axios).
+ * - `actors`: an **API-only** cast. Serenity/JS's default gives each actor
+ *   `BrowseTheWebWithPlaywright`, which opens a page per test.
+ * - `browser`: a stand-in. Serenity/JS asks for the worker's browser only to
+ *   tag the report with its version; without this it would launch a Chromium
+ *   per worker in a suite that never opens a page.
  */
 import { Cast, TakeNotes } from '@serenity-js/core';
 import { test as base } from '@serenity-js/playwright-test';
@@ -20,23 +20,23 @@ import axios from 'axios';
 import type { Browser } from '@playwright/test';
 
 import { env } from './config/env';
-import { abrirBases, cerrarBases, type Databases } from './database';
+import { closeDatabases, type Databases, openDatabases } from './database';
 import { QueryDatabase } from './screenplay/abilities/QueryDatabase';
-import { parsearJsonSinPerderDigitos } from './screenplay/interactions/json';
-import type { NotasDeSesion } from './screenplay/notes/NotasDeSesion';
+import { parseJsonLosslessly } from './screenplay/interactions/json';
+import type { SessionNotes } from './screenplay/notes/SessionNotes';
 
 interface WorkerFixtures {
     databases: Databases;
 }
 
-/** Lo único que Serenity/JS le pregunta al navegador: su versión, para el tag del reporte. */
-const sinNavegador = { version: (): string => 'sin navegador (API)' } as unknown as Browser;
+/** The only thing Serenity/JS asks the browser: its version, for the report tag. */
+const noBrowser = { version: (): string => 'no browser (API)' } as unknown as Browser;
 
 export const test = base.extend<object, WorkerFixtures>({
     browser: [
         // eslint-disable-next-line no-empty-pattern
         async ({}, use) => {
-            await use(sinNavegador);
+            await use(noBrowser);
         },
         { scope: 'worker' },
     ],
@@ -44,9 +44,9 @@ export const test = base.extend<object, WorkerFixtures>({
     databases: [
         // eslint-disable-next-line no-empty-pattern
         async ({}, use, workerInfo) => {
-            const databases = abrirBases(workerInfo.workerIndex);
+            const databases = openDatabases(workerInfo.workerIndex);
             await use(databases);
-            await cerrarBases(databases);
+            await closeDatabases(databases);
         },
         { scope: 'worker' },
     ],
@@ -55,27 +55,27 @@ export const test = base.extend<object, WorkerFixtures>({
         await use(
             axios.create({
                 baseURL: baseURL ?? env.baseUrl,
-                transformResponse: [parsearJsonSinPerderDigitos],
+                transformResponse: [parseJsonLosslessly],
                 validateStatus: () => true,
                 timeout: env.timeouts.request,
             }),
         );
     },
 
-    actors: async ({ axios: cliente, databases }, use) => {
+    actors: async ({ axios: client, databases }, use) => {
         await use(
             Cast.where((actor) =>
                 actor.whoCan(
-                    CallAnApi.using(cliente),
+                    CallAnApi.using(client),
                     QueryDatabase.using(databases),
-                    TakeNotes.usingAnEmptyNotepad<NotasDeSesion>(),
+                    TakeNotes.usingAnEmptyNotepad<SessionNotes>(),
                 ),
             ),
         );
     },
 });
 
-// La API de Playwright Test está pensada para desestructurarse (`test.describe`, `test.afterEach`).
+// Playwright Test's API is designed to be destructured (`test.describe`, `test.afterEach`).
 // eslint-disable-next-line @typescript-eslint/unbound-method
 export const { describe, afterEach, beforeEach } = test;
 export const it = test;
