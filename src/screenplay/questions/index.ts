@@ -1,5 +1,5 @@
-/** Todo lo que un spec puede preguntar: a la API (última respuesta) y a la base. */
+/** Everything a spec can ask: of the API (last response) and of the database. */
 export * from './api';
 export * from './common';
 export * from './db';
-export { notas } from '../notes/NotasDeSesion';
+export { notes } from '../notes/SessionNotes';

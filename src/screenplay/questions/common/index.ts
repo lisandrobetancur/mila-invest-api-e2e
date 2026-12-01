@@ -1,3 +1,3 @@
-/** Preguntas genéricas sobre la última respuesta, para cualquier endpoint. */
+/** Generic questions about the last response, for any endpoint. */
 export { TheResponseStatus } from './TheResponseStatus';
 export { TheResponseBody } from './TheResponseBody';

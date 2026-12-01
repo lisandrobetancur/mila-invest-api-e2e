@@ -9,18 +9,18 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * Expectativa de **contenido parcial**: cada campo indicado tiene que existir
- * y tener ese valor. Los campos que no se nombran no se miran, y entra en
- * objetos anidados:
+ * **Partial content** expectation: each given field must exist and have that
+ * value. Fields that aren't named are ignored, and it descends into nested
+ * objects:
  *
  * ```ts
  * Ensure.that(TheResponseBody.was(), hasFields({ status: 'FILLED', instrument: { id: 'ISA-CO' } }))
  * ```
  *
- * No viene en Serenity/JS: está armada con `and`, `property` y `equals`. Los
- * valores se comparan con `equals`, así que un monto se compara como texto
- * (`"45.0"` no es `"45.00"`); para montos está `Monto`. Un arreglo se compara
- * entero.
+ * It doesn't ship with Serenity/JS: it's built from `and`, `property` and
+ * `equals`. Values are compared with `equals`, so an amount is compared as
+ * text (`"45.0"` is not `"45.00"`); for amounts there's `Amount`. An array is
+ * compared whole.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
 export const hasFields = <T>(expected: PartialOfAny<NoInfer<T>>): Expectation<T> =>

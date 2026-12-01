@@ -1,16 +1,16 @@
 /**
- * Configuración de la suite. **Único lugar que lee `process.env`.**
+ * Suite configuration. **The only place that reads `process.env`.**
  *
- * | Variable | Default | Para qué |
+ * | Variable | Default | What for |
  * |---|---|---|
- * | `BASE_URL` | `http://localhost:8000` | dónde responde la API bajo prueba |
- * | `DATABASE_URL` | `postgres://mila:mila@localhost:5433/mila` | la base de la API (la del compose, **nunca** la del 5432) |
- * | `MILA_API_PATH` | `../mila-invest-api` | repo de la API, para `contract:sync` |
- * | `WORKERS` | la mitad de los núcleos | workers del proyecto paralelo |
- * | `REPORT_HISTORY` | `5` | corridas que acumula el reporte de Serenity/JS (`1` = solo la última) |
- * | `CI` | ausente | activa un reintento y prohíbe `.only` |
+ * | `BASE_URL` | `http://localhost:8000` | where the API under test responds |
+ * | `DATABASE_URL` | `postgres://mila:mila@localhost:5433/mila` | the API's database (the compose one, **never** the one on 5432) |
+ * | `MILA_API_PATH` | `../mila-invest-api` | the API repo, for `contract:sync` |
+ * | `WORKERS` | half the cores | workers of the parallel project |
+ * | `REPORT_HISTORY` | `5` | runs the Serenity/JS report accumulates (`1` = only the latest) |
+ * | `CI` | unset | enables one retry and forbids `.only` |
  *
- * Un `.env` en la raíz del repo pisa los defaults (ver `.env.example`).
+ * A `.env` at the repo root overrides the defaults (see `.env.example`).
  */
 import path from 'node:path';
 
@@ -28,41 +28,41 @@ const readOptionalNumber = (name: string): number | undefined => {
     if (raw === undefined || raw === '') return undefined;
     const value = Number(raw);
     if (!Number.isInteger(value) || value < 1) {
-        throw new Error(`${name} tiene que ser un entero positivo (vino "${raw}")`);
+        throw new Error(`${name} must be a positive integer (got "${raw}")`);
     }
     return value;
 };
 
 export const env = {
-    /** Base de la API bajo prueba, sin `/api/v1` (las rutas del contrato ya lo traen). */
+    /** Base URL of the API under test, without `/api/v1` (the contract paths already include it). */
     baseUrl: read('BASE_URL', 'http://localhost:8000'),
 
-    /** Base de datos de la API: la suite solo la lee, con una sesión de solo lectura. */
+    /** The API's database: the suite only reads it, with a read-only session. */
     databaseUrl: read('DATABASE_URL', 'postgres://mila:mila@localhost:5433/mila'),
 
-    /** Raíz del repo `mila-invest-api`, relativa a la raíz de este repo o absoluta. */
+    /** Root of the `mila-invest-api` repo, relative to this repo's root or absolute. */
     milaApiPath: read('MILA_API_PATH', '../mila-invest-api'),
 
-    /** Workers del proyecto paralelo; sin definir, decide Playwright. */
+    /** Workers of the parallel project; if unset, Playwright decides. */
     workers: readOptionalNumber('WORKERS'),
 
     /**
-     * Corridas que guarda el reporte de Serenity/JS (`maxHistory`). `1` muestra
-     * solo la última; con 5 o más el reporte puede clasificar la consistencia
-     * (flaky, degradado…), porque usa una ventana de cinco corridas.
+     * Runs the Serenity/JS report keeps (`maxHistory`). `1` shows only the
+     * latest; with 5 or more the report can classify consistency (flaky,
+     * degraded…), because it uses a five-run window.
      */
     reportHistory: readOptionalNumber('REPORT_HISTORY') ?? 5,
 
-    /** `true` dentro de CI. */
+    /** `true` inside CI. */
     isCI: Boolean(process.env.CI),
 
-    /** Timeouts, en milisegundos. No hay esperas fijas: son techos. */
+    /** Timeouts, in milliseconds. There are no fixed waits: these are ceilings. */
     timeouts: {
-        /** Techo de cada escenario. */
+        /** Ceiling for each scenario. */
         scenario: 30_000,
-        /** Techo de cada petición HTTP. */
+        /** Ceiling for each HTTP request. */
         request: 10_000,
-        /** Techo del chequeo de `/health` antes de empezar. */
+        /** Ceiling for the `/health` check before starting. */
         health: 10_000,
     },
 } as const;

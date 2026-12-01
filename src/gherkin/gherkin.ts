@@ -1,52 +1,52 @@
 /**
- * Gherkin dentro de `describe`/`it`, sin Cucumber.
+ * Gherkin inside `describe`/`it`, without Cucumber.
  *
- * Cada palabra clave envuelve actividades en una `Task` cuyo nombre empieza
- * con ella, así el reporte HTML de Serenity/JS muestra los pasos
- * Dado/Cuando/Entonces como pasos de primer nivel del escenario.
+ * Each keyword wraps activities in a `Task` whose name starts with it, so the
+ * Serenity/JS HTML report shows the Dado/Cuando/Entonces steps as top-level
+ * steps of the scenario.
  *
  * ```ts
  * await actorCalled('Licho').attemptsTo(
- *     Dado('que #actor tiene una cuenta con saldo', CrearUsuarioDePrueba.conSaldo('8000000', 'COP')),
- *     Cuando('compra 2 acciones de ISA', ComprarInstrumento.conId('ISA-CO').cantidad(2)),
- *     Entonces('la orden quedó ejecutada', LaOrdenQuedo.ejecutada()),
+ *     Dado('que #actor tiene una cuenta con saldo', CreateTestUser.withBalance('8000000', 'COP')),
+ *     Cuando('compra 2 acciones de ISA', BuyInstrument.withId('ISA-CO').quantity(2)),
+ *     Entonces('la orden quedó ejecutada', Ensure.that(TheResponseBody.was(), hasFields({ status: 'FILLED' }))),
  * );
  * ```
  *
- * La convención completa está en
+ * The full convention is in
  * [`docs/writing-scenarios.md`](../../docs/writing-scenarios.md).
  */
 import { type Activity, Task } from '@serenity-js/core';
 
-const paso =
-    (palabraClave: string) =>
-    (descripcion: string, ...actividades: Activity[]): Task =>
-        Task.where(`${palabraClave} ${descripcion}`, ...actividades);
+const step =
+    (keyword: string) =>
+    (description: string, ...activities: Activity[]): Task =>
+        Task.where(`${keyword} ${description}`, ...activities);
 
-/** Contexto del escenario. */
-export const Dado = paso('Dado');
+/** The scenario's context. */
+export const Dado = step('Dado');
 
-/** La acción que se está probando. */
-export const Cuando = paso('Cuando');
+/** The action under test. */
+export const Cuando = step('Cuando');
 
-/** El resultado observable. */
-export const Entonces = paso('Entonces');
+/** The observable outcome. */
+export const Entonces = step('Entonces');
 
-/** Encadena con el paso anterior. */
-export const Y = paso('Y');
+/** Chains onto the previous step. */
+export const Y = step('Y');
 
-/** Contrasta con el paso anterior. */
-export const Pero = paso('Pero');
+/** Contrasts with the previous step. */
+export const Pero = step('Pero');
 
-/** Título de una característica, para el `describe` de cada archivo. */
-export const Caracteristica = (titulo: string): string => `Característica: ${titulo}`;
+/** A feature title, for each file's `describe`. */
+export const Caracteristica = (title: string): string => `Característica: ${title}`;
 
-/** Título de una regla, para un `describe` anidado. */
-export const Regla = (titulo: string): string => `Regla: ${titulo}`;
+/** A rule title, for a nested `describe`. */
+export const Regla = (title: string): string => `Regla: ${title}`;
 
-/** Título de un escenario, con sus tags al final. */
-export const Escenario = (titulo: string, ...tags: string[]): string =>
-    [`Escenario: ${titulo}`, ...tags].join(' ');
+/** A scenario title, with its tags at the end. */
+export const Escenario = (title: string, ...tags: string[]): string =>
+    [`Escenario: ${title}`, ...tags].join(' ');
 
-/** Título de un esquema del escenario, para un `describe` anidado. */
-export const EsquemaDelEscenario = (titulo: string): string => `Esquema del escenario: ${titulo}`;
+/** A scenario outline title, for a nested `describe`. */
+export const EsquemaDelEscenario = (title: string): string => `Esquema del escenario: ${title}`;

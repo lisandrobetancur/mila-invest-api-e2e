@@ -1,14 +1,14 @@
 import type { Expectation } from '@serenity-js/core';
 
 /**
- * La expectativa sobre el cuerpo de una respuesta que una tarea recibe como
+ * The expectation on a response body that a task receives as
  * `expectedResponse`: `hasFields({ … })`, `property(…)`, `and(…)`.
  *
- * Es `any` a propósito: la misma tarea sirve para el camino feliz y para un
- * error, y cada uno tiene un cuerpo distinto.
+ * It's `any` on purpose: the same task serves the happy path and an error,
+ * and each has a different body.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ExpectedResponse = Expectation<any>;
 
-/** Lo mismo para una fila de la base: el `expectedRecord` de las tareas `Verificar…EnLaBase`. */
+/** The same for a database row: the `expectedRecord` of the `Verify…InDatabase` tasks. */
 export type ExpectedRecord = ExpectedResponse;

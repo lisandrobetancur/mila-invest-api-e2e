@@ -1,110 +1,110 @@
 /**
- * Control del estado **global** de la API (`/_testing`): reloj, mercado,
- * precios y reset. Afectan a todos los usuarios, así que solo se usan en
- * specs `*.serial.spec.ts`, que corren en el proyecto `api-serial`, con un
- * worker y después del proyecto paralelo.
+ * Control of the API's **global** state (`/_testing`): clock, market,
+ * prices and reset. They affect every user, so they are only used in
+ * `*.serial.spec.ts` specs, which run in the `api-serial` project, with one
+ * worker and after the parallel project.
  *
- * Como toda tarea de API, verifican el estado (`expectedStatus`, por defecto
- * el del camino feliz) y, si se pide, el contenido (`expectedResponse`).
+ * Like every API task, they verify the status (`expectedStatus`, by default
+ * the happy-path one) and, if requested, the content (`expectedResponse`).
  */
 import { type Answerable, Question, Task, the } from '@serenity-js/core';
 
 import { Endpoints } from '../../contract/contract.generated';
 import { Http } from '../../interactions/Http';
 import { type ExpectedResponse, HttpStatus } from '../../support';
-import { verificarLaRespuesta } from '../comun';
-import type { Pais } from '../preparacion/datos';
+import { verifyResponse } from '../common';
+import type { CountryCode } from '../setup/data';
 
-const PAISES: readonly Pais[] = ['CO', 'MX', 'PE'];
+const COUNTRIES: readonly CountryCode[] = ['CO', 'MX', 'PE'];
 
-const fijarElReloj = (
-    descripcion: Answerable<string>,
-    instante: Answerable<string | null>,
+const setClock = (
+    description: Answerable<string>,
+    instant: Answerable<string | null>,
     expectedStatus: number,
     expectedResponse?: ExpectedResponse,
 ): Task =>
     Task.where(
-        descripcion,
-        Http.post(Endpoints.postTestingClock, Question.fromObject({ now: instante })),
-        ...verificarLaRespuesta(expectedStatus, expectedResponse),
+        description,
+        Http.post(Endpoints.postTestingClock, Question.fromObject({ now: instant })),
+        ...verifyResponse(expectedStatus, expectedResponse),
     );
 
-export const DetenerElReloj = {
-    /** En un instante ISO 8601 (`2026-11-21T15:00:00Z`). */
-    en: (instante: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
-        fijarElReloj(the`#actor stops the API clock at ${instante}`, instante, expectedStatus, expectedResponse),
-    /** Tantos minutos después de ahora: para que venza un token emitido antes. */
-    dentroDe: (minutos: number, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
-        fijarElReloj(
-            the`#actor moves the API clock ${minutos} minutes ahead and stops it`,
-            Question.about(`${minutos} minutes from now`, () => new Date(Date.now() + minutos * 60_000).toISOString()),
+export const StopClock = {
+    /** At an ISO 8601 instant (`2026-11-21T15:00:00Z`). */
+    at: (instant: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        setClock(the`#actor stops the API clock at ${instant}`, instant, expectedStatus, expectedResponse),
+    /** That many minutes from now: so that a token issued earlier expires. */
+    minutesFromNow: (minutes: number, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+        setClock(
+            the`#actor moves the API clock ${minutes} minutes ahead and stops it`,
+            Question.about(`${minutes} minutes from now`, () => new Date(Date.now() + minutes * 60_000).toISOString()),
             expectedStatus,
             expectedResponse,
         ),
 };
 
-export const LiberarElReloj = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
-    fijarElReloj(the`#actor releases the API clock`, null, expectedStatus, expectedResponse);
+export const ReleaseClock = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+    setClock(the`#actor releases the API clock`, null, expectedStatus, expectedResponse);
 
-export const CongelarElPrecio = {
-    de: (instrumento: string) => ({
-        en: (precio: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+export const FreezePrice = {
+    of: (instrument: string) => ({
+        at: (price: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
-                the`#actor freezes the price of ${instrumento} at ${precio}`,
-                Http.post(Endpoints.postTestingPricesByInstrumentId, { price: precio }, { ruta: { instrument_id: instrumento } }),
-                ...verificarLaRespuesta(expectedStatus, expectedResponse),
+                the`#actor freezes the price of ${instrument} at ${price}`,
+                Http.post(Endpoints.postTestingPricesByInstrumentId, { price }, { pathParams: { instrument_id: instrument } }),
+                ...verifyResponse(expectedStatus, expectedResponse),
             ),
     }),
 };
 
-export const LiberarElPrecio = {
-    de: (instrumento: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+export const ReleasePrice = {
+    of: (instrument: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
-            the`#actor releases the price of ${instrumento}`,
-            Http.post(Endpoints.postTestingPricesByInstrumentId, { price: null }, { ruta: { instrument_id: instrumento } }),
-            ...verificarLaRespuesta(expectedStatus, expectedResponse),
+            the`#actor releases the price of ${instrument}`,
+            Http.post(Endpoints.postTestingPricesByInstrumentId, { price: null }, { pathParams: { instrument_id: instrument } }),
+            ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
 
-const forzarElMercado = (
-    pais: Pais,
-    siempreAbierto: boolean | null,
-    como: string,
+const forceMarket = (
+    country: CountryCode,
+    alwaysOpen: boolean | null,
+    how: string,
     expectedStatus: number = HttpStatus.OK,
     expectedResponse?: ExpectedResponse,
 ): Task =>
     Task.where(
-        `#actor makes the ${pais} market ${como}`,
-        Http.post(Endpoints.postTestingMarketByCountry, { always_open: siempreAbierto }, { ruta: { country: pais } }),
-        ...verificarLaRespuesta(expectedStatus, expectedResponse),
+        `#actor makes the ${country} market ${how}`,
+        Http.post(Endpoints.postTestingMarketByCountry, { always_open: alwaysOpen }, { pathParams: { country } }),
+        ...verifyResponse(expectedStatus, expectedResponse),
     );
 
-export const ForzarElMercado = {
-    de: (pais: Pais) => ({
-        /** Cerrado fuera del horario simulado de §8.1. */
-        aRespetarSuHorario: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
-            forzarElMercado(pais, false, 'follow its trading hours', expectedStatus, expectedResponse),
-        aEstarSiempreAbierto: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
-            forzarElMercado(pais, true, 'stay always open', expectedStatus, expectedResponse),
+export const ForceMarket = {
+    of: (country: CountryCode) => ({
+        /** Closed outside the simulated trading hours of §8.1. */
+        toFollowTradingHours: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+            forceMarket(country, false, 'follow its trading hours', expectedStatus, expectedResponse),
+        toStayAlwaysOpen: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
+            forceMarket(country, true, 'stay always open', expectedStatus, expectedResponse),
     }),
 };
 
-/** Trunca la base y vuelve a correr el seed. Borra los datos de **todos**. */
-export const RestablecerLosDatos = (expectedStatus: number = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
+/** Truncates the database and runs the seed again. Wipes **everyone's** data. */
+export const ResetData = (expectedStatus: number = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor resets the API data`,
         Http.post(Endpoints.postTestingReset),
-        ...verificarLaRespuesta(expectedStatus, expectedResponse),
+        ...verifyResponse(expectedStatus, expectedResponse),
     );
 
 /**
- * Deja la API como la encontró: reloj libre y mercados con su valor por
- * defecto (`MARKET_ALWAYS_OPEN`). Para el `afterEach` de los specs seriales.
+ * Leaves the API as it was found: clock released and markets back to their
+ * default (`MARKET_ALWAYS_OPEN`). For the `afterEach` of the serial specs.
  */
-export const DevolverElControl = (...preciosCongelados: string[]): Task =>
+export const RestoreControl = (...frozenPrices: string[]): Task =>
     Task.where(
         the`#actor returns the clock, the markets and the prices to normal`,
-        LiberarElReloj(),
-        ...PAISES.map((pais) => forzarElMercado(pais, null, 'go back to its default')),
-        ...preciosCongelados.map((instrumento) => LiberarElPrecio.de(instrumento)),
+        ReleaseClock(),
+        ...COUNTRIES.map((country) => forceMarket(country, null, 'go back to its default')),
+        ...frozenPrices.map((instrument) => ReleasePrice.of(instrument)),
     );

@@ -1,19 +1,19 @@
 import type { z } from 'zod';
 
-import { Esquemas } from '../../screenplay/contract/contract.generated';
+import { Schemas } from '../../screenplay/contract/contract.generated';
 
-/** `POST /auth/register`: el usuario creado y su par de tokens. */
-export const RegisterResponseSchema = Esquemas.postAuthRegister;
+/** `POST /auth/register`: the created user and their token pair. */
+export const RegisterResponseSchema = Schemas.postAuthRegister;
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
 
-/** `POST /auth/login`: el par de tokens. */
-export const LoginResponseSchema = Esquemas.postAuthLogin;
+/** `POST /auth/login`: the token pair. */
+export const LoginResponseSchema = Schemas.postAuthLogin;
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
-/** `POST /auth/refresh`: el par de tokens nuevo. */
-export const RefreshResponseSchema = Esquemas.postAuthRefresh;
+/** `POST /auth/refresh`: the new token pair. */
+export const RefreshResponseSchema = Schemas.postAuthRefresh;
 export type RefreshResponse = z.infer<typeof RefreshResponseSchema>;
 
-/** `GET /me`: el perfil del usuario de la sesión. */
-export const UserProfileSchema = Esquemas.getMe;
+/** `GET /me`: the session user's profile. */
+export const UserProfileSchema = Schemas.getMe;
 export type UserProfile = z.infer<typeof UserProfileSchema>;

@@ -2,34 +2,34 @@ import { env } from '../config/env';
 import { PostgresSqlClient } from './adapters/PostgresSqlClient';
 import type { SqlClient } from './SqlClient';
 
-export type { Fila, SqlClient } from './SqlClient';
+export type { DbRow, SqlClient } from './SqlClient';
 
 /**
- * Las bases que lee la suite, un cliente por base. El fixture de worker
- * `databases` las abre una vez por worker y las cierra en su teardown.
+ * The databases the suite reads, one client per database. The `databases`
+ * worker fixture opens them once per worker and closes them in its teardown.
  */
 export type Databases = {
-    /** La base de `mila-invest-api`. */
+    /** The `mila-invest-api` database. */
     mila: SqlClient;
 };
 
-/** Único lugar que conoce los drivers. Otro motor = otro adaptador acá. */
-const crearCliente = (connectionString: string, applicationName: string): SqlClient => {
-    const protocolo = new URL(connectionString).protocol;
-    switch (protocolo) {
+/** The only place that knows the drivers. Another engine = another adapter here. */
+const createClient = (connectionString: string, applicationName: string): SqlClient => {
+    const protocol = new URL(connectionString).protocol;
+    switch (protocol) {
         case 'postgres:':
         case 'postgresql:':
             return new PostgresSqlClient(connectionString, applicationName);
         default:
-            throw new Error(`No hay adaptador para ${protocolo} en src/database/adapters.`);
+            throw new Error(`No adapter for ${protocol} in src/database/adapters.`);
     }
 };
 
-export const abrirBases = (workerIndex: number): Databases => ({
-    mila: crearCliente(env.databaseUrl, `mila-invest-api-e2e-worker-${workerIndex}`),
+export const openDatabases = (workerIndex: number): Databases => ({
+    mila: createClient(env.databaseUrl, `mila-invest-api-e2e-worker-${workerIndex}`),
 });
 
-export const cerrarBases = async (databases: Databases): Promise<void> => {
-    const clientes = Object.values<SqlClient>(databases);
-    await Promise.all(clientes.map((cliente) => cliente.close()));
+export const closeDatabases = async (databases: Databases): Promise<void> => {
+    const clients = Object.values<SqlClient>(databases);
+    await Promise.all(clients.map((client) => client.close()));
 };

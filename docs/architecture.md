@@ -64,9 +64,9 @@ en **solo lectura**. Otro motor = otro adaptador, nombrado en
 
 - `Endpoints`: método, ruta, parámetros de ruta, si pide token, si exige
   `Idempotency-Key`, estado de éxito y estados posibles de cada operación.
-- `Esquemas`: un esquema zod por respuesta exitosa, más `Problem`.
-- `Cuerpo<'…'>` y `Consulta<'…'>`: los tipos de cuerpo y query.
-- `CodigosDeError` y `CodigosDeCampo`.
+- `Schemas`: un esquema zod por respuesta exitosa, más `Problem`.
+- `RequestBody<'…'>` y `Query<'…'>`: los tipos de cuerpo y query.
+- `ErrorCodes` y `FieldErrorCodes`.
 
 `npm run contract:check` corre en CI: si la API cambia una ruta o una forma,
 la suite se entera ahí y no a mitad de un escenario.
@@ -74,9 +74,9 @@ la suite se entera ahí y no a mitad de un escenario.
 ### `src/screenplay/interactions/Http.ts`
 
 El protocolo. `Http.get(Endpoints.getMe)` y
-`Http.post(Endpoints.postOrders, cuerpo)`:
+`Http.post(Endpoints.postOrders, body)`:
 
-1. arman la ruta desde el contrato (`{ ruta: { id } }`);
+1. arman la ruta desde el contrato (`{ pathParams: { id } }`);
 2. ponen `Authorization: Bearer …` si la operación lo pide y el actor tiene
    sesión, e `Idempotency-Key` si el contrato la exige;
 3. después de responder, **validan la forma**: un éxito contra su esquema y un
@@ -94,7 +94,7 @@ Ninguno se escribe a mano: cada uno apunta al esquema generado y exporta su
 tipo.
 
 ```ts
-export const OrderSchema = Esquemas.postOrders;
+export const OrderSchema = Schemas.postOrders;
 export type Order = z.infer<typeof OrderSchema>;
 ```
 
@@ -108,30 +108,30 @@ estrictos (`z.strictObject`): un campo nuevo en la API hace fallar el paso.
 - `hasFields({ … })`: una expectativa de **contenido parcial**. Cada campo
   nombrado tiene que existir y tener ese valor; entra en objetos anidados y
   no mira lo demás. Compara con `equals`, así que un monto se compara como
-  texto: para montos está `Monto`.
+  texto: para montos está `Amount`.
 - `ExpectedResponse` y `ExpectedRecord`: el tipo de los parámetros
   `expectedResponse` y `expectedRecord` de las tareas.
 
 ### `src/screenplay/questions/`
 
 Una pregunta **solo devuelve un valor**. Ninguna afirma: quien afirma es
-`Ensure.that(pregunta, expectativa)`.
+`Ensure.that(question, expectation)`.
 
 - `common/TheResponseStatus`: `was()`, el estado de la última respuesta.
 - `common/TheResponseBody`: `was<T>()` (el cuerpo, tipado), `parsedAs(schema)`
   (el cuerpo validado contra un esquema, para guardarlo en las notas) y
-  `contractViolations(nombre, schema)`.
-- `api/Monto`: montos con `Decimal`, nunca `number`. Devuelven la forma
+  `contractViolations(name, schema)`.
+- `api/Amount`: montos con `Decimal`, nunca `number`. Devuelven la forma
   canónica (`"45040.00"`), así que se comparan con `equals`.
-- `api/Errores`: `ErrorDeLaApi.codigo()`, `camposConError()` y el mapa
+- `api/Errors`: `TheApiError.code()`, `fieldErrors()` y el mapa
   código → estado.
-- `api/Portafolio`: `posicionEn('ISA-CO')`, `posiciones()`, `resumen()`.
-- `api/Respuesta`: `cantidadDeElementos()`, `cantidadEn('points')` y
-  `valoresDe('id')`, para los listados.
-- `db`: `Fila.delUsuario()`, `Fila.deLaUltimaOrden()`, `Filas.dePosiciones()`,
-  `Cantidad.deOrdenes()`, `Existe.laPosicionEn(…)`, `Saldo.enLaBase('COP')`.
-  Todas sobre los datos **del actor** (su `usuarioId` en las notas). `Fila`
-  exige que la fila exista; `FilaOpcional` devuelve la fila o `null`.
+- `api/Portfolio`: `ThePortfolio.positionIn('ISA-CO')`, `positions()`, `summary()`.
+- `api/Response`: `TheResponse.itemCount()`, `countAt('points')` y
+  `valuesOf('id')`, para los listados.
+- `db`: `Row.ofUser()`, `Row.ofLastOrder()`, `Rows.ofPositions()`,
+  `Count.ofOrders()`, `Exists.positionIn(…)`, `Balance.inDatabase('COP')`.
+  Todas sobre los datos **del actor** (su `userId` en las notas). `Row`
+  exige que la fila exista; `OptionalRow` devuelve la fila o `null`.
 
 Para leer un campo de la respuesta no se crea una pregunta: se usa el cuerpo
 tipado, `TheResponseBody.was<Order>().total`. Cuándo sí conviene crear una
@@ -139,11 +139,12 @@ está en el [README](../README.md#cuándo-crear-una-question-específica).
 
 ### `src/screenplay/tasks/`
 
-Por capacidad. Los nombres están en español y las descripciones, que son lo
-que sale en el reporte, en inglés y con el tag `the`.
+Por capacidad. Los nombres están en inglés, como todo el código, y las
+descripciones, que son lo que sale en el reporte, también, con el tag `the`.
+Solo el Gherkin del spec va en español.
 
-**Las tareas de API** (`Registrarse`, `ComprarInstrumento`, `Depositar`,
-`ConsultarElPortafolio`, `DetenerElReloj`…) mandan la petición y verifican la
+**Las tareas de API** (`SignUp`, `BuyInstrument`, `MakeDeposit`,
+`ViewPortfolio`, `StopClock`…) mandan la petición y verifican la
 respuesta en dos pasos separados:
 
 1. el **estado**, contra `expectedStatus`. Su default es el del camino feliz;
@@ -153,23 +154,23 @@ respuesta en dos pasos separados:
 La misma tarea sirve para el error, pasándole el estado que se espera:
 
 ```ts
-ComprarInstrumento.conId('ISA-CO').cantidad(2)                                    // 201 y la orden pedida
-ComprarInstrumento.conId('ISA-CO').cantidad(2, HttpStatus.UnprocessableEntity)    // 422
+BuyInstrument.withId('ISA-CO').quantity(2)                                    // 201 and the requested order
+BuyInstrument.withId('ISA-CO').quantity(2, HttpStatus.UnprocessableEntity)    // 422
 ```
 
 Un `Dado` que falla, falla ahí: toda tarea verifica su estado.
 
-**Las tareas `Recordar…`** (`RecordarLaSesion`, `RecordarLosTokens`,
-`RecordarLaOrden`, `RecordarLaSiguientePagina`…, en `comun.ts`) guardan en las
+**Las tareas `Remember…`** (`RememberSession`, `RememberTokens`,
+`RememberOrder`, `RememberNextPage`…, en `common.ts`) guardan en las
 notas lo que un paso posterior necesita. Las tareas de API no anotan nada.
-`CrearUsuarioDePrueba` es la única que compone las dos cosas: crea el usuario
+`CreateTestUser` es la única que compone las dos cosas: crea el usuario
 y recuerda su sesión.
 
-**Las tareas `Verificar…EnLaBase`** (`base/base.ts`) siguen el mismo patrón
+**Las tareas `Verify…InDatabase`** (`persistence/persistence.ts`) siguen el mismo patrón
 sobre una fila: primero que exista, después su contenido contra
 `expectedRecord`.
 
-`LaApiRechaza.con('INSUFFICIENT_FUNDS').enElCampo('quantity', 'TOO_LARGE')`
+`ApiRejects.with('INSUFFICIENT_FUNDS').inField('quantity', 'TOO_LARGE')`
 afirma un error completo: código, estado, `problem+json` y campos.
 
 Cómo escribir una nueva está en el
@@ -177,9 +178,9 @@ Cómo escribir una nueva está en el
 
 ### Notas
 
-`NotasDeSesion` es lo que un escenario lleva de un paso a otro: el usuario,
-sus tokens (como `Secreto`, que sale `******` en los pasos del reporte), la
-última orden. `Secreto` no oculta nada en el intercambio HTTP que el reporte
+`SessionNotes` es lo que un escenario lleva de un paso a otro: el usuario,
+sus tokens (como `Secret`, que sale `******` en los pasos del reporte), la
+última orden. `Secret` no oculta nada en el intercambio HTTP que el reporte
 guarda: ver la advertencia del [README](../README.md#no-publicar-reportes-con-tokens-reales).
 
 ## Aislamiento y paralelismo
@@ -187,8 +188,8 @@ guarda: ver la advertencia del [README](../README.md#no-publicar-reportes-con-to
 Es la decisión de diseño más importante: todos los escenarios comparten una
 base. La regla:
 
-- **Cada escenario crea su propio usuario** (`CrearUsuarioDePrueba`, o
-  `Registrarse` con email y documento únicos) y afirma solo sobre sus datos.
+- **Cada escenario crea su propio usuario** (`CreateTestUser`, o
+  `SignUp` con email y documento únicos) y afirma solo sobre sus datos.
   Así el proyecto `api` corre en paralelo y en cualquier orden.
 - Lo que toca **estado global** (reloj, mercado, precios, `reset`) va en
   `*.serial.spec.ts`. El proyecto `api-serial` los corre con un worker y
@@ -205,7 +206,7 @@ El detalle de por qué es posible está en
 | un paso de dominio nuevo | `src/screenplay/tasks/<capacidad>/` |
 | leer un valor nuevo de la respuesta | nada: `TheResponseBody.was<T>()` con el tipo de `src/api/schemas/` |
 | un cálculo o una transformación sobre la respuesta | `src/screenplay/questions/api/` |
-| guardar un dato para un paso posterior | una tarea `Recordar…` en `src/screenplay/tasks/comun.ts` |
+| guardar un dato para un paso posterior | una tarea `Remember…` en `src/screenplay/tasks/common.ts` |
 | verificar algo nuevo en la base | `src/screenplay/questions/db/` (el SQL va ahí y solo ahí) |
 | algo del protocolo HTTP | `src/screenplay/interactions/Http.ts` + una nota en `api-notes.md` |
 | rutas o esquemas nuevos de la API | `npm run contract:sync`, y su nombre en `src/api/schemas/` |
