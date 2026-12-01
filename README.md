@@ -169,13 +169,25 @@ Ensure.that(TheResponseBody.was(InstrumentListSchema).items.length, equals(5))
 Ensure.that(TheResponseBody.was(InstrumentListSchema).items.as((items) => items.map((item) => item.id)), equals(['ICOLCAP-CO']))
 ```
 
-Se crea una Question propia solo en estos casos:
+**Leer un campo nunca es motivo para crear una Question:** se usa
+`TheResponseBody.was(XSchema).campo` en el spec, y una constante arriba del spec
+si se repite (`const order = () => TheResponseBody.was(OrderSchema);`).
 
-1. **Hay cálculo o transformación.** `Amount.sum(…)`, `ThePortfolio.positions()`.
-2. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
+Se crea una Question propia solo cuando **recuperar el valor tiene
+complejidad**:
+
+1. **Busca algo dentro de la respuesta.** `ThePortfolio.positionIn('ISA-CO')`,
+   que además falla con un mensaje claro si no lo encuentra.
+2. **Transforma la respuesta a otra forma**, por ejemplo para compararla con
+   la base. `ThePortfolio.positions()` da `'ISA-CO:3'`, el mismo formato que
+   `Rows.ofPositions()`.
+3. **Calcula.** `Amount.sum(…)`, `Amount.minus(…)`.
+4. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
    (`Row`, `Count`, `Balance`).
-3. **La misma lectura se repite 3 veces o más.** Antes de eso, una constante
-   en el spec alcanza: `const order = () => TheResponseBody.was(OrderSchema);`.
+
+Y aun así, solo si **se reutiliza**: una búsqueda o transformación que aparece
+en un solo spec va en ese spec, con `.as(…)`. Un método de una Question que
+ningún spec usa se borra.
 
 ## El reporte
 
