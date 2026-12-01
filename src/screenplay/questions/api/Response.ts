@@ -4,7 +4,7 @@ import { LastResponse } from '@serenity-js/rest';
 /**
  * Questions about the **listings** in the last response: how many items it
  * has and what values a field has in each one. They are transformations; to
- * read a field use the typed body (`TheResponseBody.was<T>()`), and for the
+ * read a field use the typed body (`TheResponseBody.was(XSchema)`), and for the
  * status, `TheResponseStatus.was()`.
  */
 export const TheResponse = {

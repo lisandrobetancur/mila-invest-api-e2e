@@ -2,12 +2,12 @@ import { contain, Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { OrderPreview } from '../../src/api/schemas';
+import { OrderPreviewSchema } from '../../src/api/schemas';
 import { Amount, Count, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { ApiRejects, CreateTestUser, PreviewOrder } from '../../src/screenplay/tasks';
 
-const preview = () => TheResponseBody.was<OrderPreview>();
+const preview = () => TheResponseBody.was(OrderPreviewSchema);
 
 describe(Caracteristica('Previsualizar una orden'), () => {
     it(Escenario('el preview calcula comisión y total sin escribir nada', '@smoke', '@inversion'), async ({ actorCalled }) => {

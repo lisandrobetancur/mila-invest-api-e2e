@@ -9,7 +9,7 @@
  * await actorCalled('Licho').attemptsTo(
  *     Dado('que #actor tiene una cuenta con saldo', CreateTestUser.withBalance('8000000', 'COP')),
  *     Cuando('compra 2 acciones de ISA', BuyInstrument.withId('ISA-CO').quantity(2)),
- *     Entonces('la orden quedó ejecutada', Ensure.that(TheResponseBody.was(), hasFields({ status: 'FILLED' }))),
+ *     Entonces('la orden quedó ejecutada', Ensure.that(TheResponseBody.was(OrderSchema), hasFields({ status: 'FILLED' }))),
  * );
  * ```
  *

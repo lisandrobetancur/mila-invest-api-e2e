@@ -26,7 +26,7 @@ const resolve = async (actor: AnswersQuestions, value: Answerable<AmountValue>):
  * compared with `equals` regardless of representation:
  *
  * ```ts
- * Ensure.that(Amount.of(TheResponseBody.was<Order>().total), equals('41098.36'))
+ * Ensure.that(Amount.of(TheResponseBody.was(OrderSchema).total), equals('41098.36'))
  * Ensure.that(Balance.inDatabase('COP'), equals(Amount.minus('8000000', notes().get('lastOrder').total)))
  * ```
  */

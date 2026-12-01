@@ -2,7 +2,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { afterEach, describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import type { LedgerCheck, Order, OrderPreview } from '../../src/api/schemas';
+import { LedgerCheckSchema, OrderPreviewSchema, OrderSchema } from '../../src/api/schemas';
 import { Amount, Balance, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields } from '../../src/screenplay/support';
 import {
@@ -21,8 +21,8 @@ import {
  * ISA at 20,000.00 -> buys at 20,020.00 (0.10 % spread).
  * Commission in Colombia: 0.30 % of gross, minimum COP 5,000.
  */
-const preview = () => TheResponseBody.was<OrderPreview>();
-const order = () => TheResponseBody.was<Order>();
+const preview = () => TheResponseBody.was(OrderPreviewSchema);
+const order = () => TheResponseBody.was(OrderSchema);
 /** `executed_price` is null on a rejected order: `Amount` fails there, which is what we want. */
 const executedPrice = () => order().as((placed) => placed.executed_price ?? 'no price');
 
@@ -64,7 +64,7 @@ describe(Caracteristica('Montos exactos con el precio congelado'), () => {
                         Y(
                             'el ledger sigue cuadrando',
                             VerifyLedger(),
-                            Ensure.that(TheResponseBody.was<LedgerCheck>(), hasFields({ balanced: true })),
+                            Ensure.that(TheResponseBody.was(LedgerCheckSchema), hasFields({ balanced: true })),
                         ),
                     );
                 },

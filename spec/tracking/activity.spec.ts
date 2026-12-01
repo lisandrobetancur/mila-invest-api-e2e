@@ -3,7 +3,7 @@ import { List, type QuestionAdapter } from '@serenity-js/core';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { Transaction, TransactionList } from '../../src/api/schemas';
+import { type Transaction, TransactionListSchema } from '../../src/api/schemas';
 import { Amount, Count, notes, TheResponse, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
@@ -15,7 +15,7 @@ import {
     ViewActivity,
 } from '../../src/screenplay/tasks';
 
-const activity = () => TheResponseBody.was<TransactionList>();
+const activity = () => TheResponseBody.was(TransactionListSchema);
 const mostRecent = (): QuestionAdapter<Transaction> => List.of<Transaction>(activity().items).first();
 
 describe(Caracteristica('Ver la actividad'), () => {

@@ -3,12 +3,12 @@ import { List, type QuestionAdapter } from '@serenity-js/core';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { Portfolio } from '../../src/api/schemas';
+import { type Portfolio, PortfolioSchema } from '../../src/api/schemas';
 import { Amount, Rows, ThePortfolio, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields } from '../../src/screenplay/support';
 import { CreateTestUser, ViewPortfolio } from '../../src/screenplay/tasks';
 
-const portfolio = () => TheResponseBody.was<Portfolio>();
+const portfolio = () => TheResponseBody.was(PortfolioSchema);
 const firstAllocationRow = (): QuestionAdapter<Portfolio['allocation'][number]> =>
     List.of<Portfolio['allocation'][number]>(portfolio().allocation).first();
 

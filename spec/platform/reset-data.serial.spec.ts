@@ -2,7 +2,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { LedgerCheck, UserProfile } from '../../src/api/schemas';
+import { LedgerCheckSchema, UserProfileSchema } from '../../src/api/schemas';
 import { Count, notes, Rows, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields } from '../../src/screenplay/support';
 import {
@@ -32,13 +32,13 @@ describe(Caracteristica('Restablecer los datos de prueba'), () => {
                 RememberTokens(),
                 ViewProfile(),
                 RememberProfile(),
-                Ensure.that(TheResponseBody.was<UserProfile>(), hasFields({ email: DemoAccount.email })),
+                Ensure.that(TheResponseBody.was(UserProfileSchema), hasFields({ email: DemoAccount.email })),
                 Ensure.that(Rows.ofPositions(), equals([...DemoAccount.positions])),
             ),
             Y(
                 'el ledger cuadra',
                 VerifyLedger(),
-                Ensure.that(TheResponseBody.was<LedgerCheck>(), hasFields({ balanced: true })),
+                Ensure.that(TheResponseBody.was(LedgerCheckSchema), hasFields({ balanced: true })),
             ),
         );
     });

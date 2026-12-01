@@ -1,5 +1,6 @@
 import { contain, Ensure, equals } from '@serenity-js/assertions';
 import { type Activity, type Answerable, type AnswersQuestions, type PerformsActivities, Question, Task, the } from '@serenity-js/core';
+import { LastResponse } from '@serenity-js/rest';
 
 import {
     DepositSchema,
@@ -33,7 +34,9 @@ export const secretOf = (value: Answerable<string>) =>
  */
 export const verifyResponse = (expectedStatus: number, expectedResponse?: ExpectedResponse): Activity[] => [
     Ensure.that(TheResponseStatus.was(), equals(expectedStatus)),
-    ...(expectedResponse ? [Ensure.that(TheResponseBody.was(), expectedResponse)] : []),
+    // TODO: missing Zod schema. Shared by every task, for success and error bodies alike, so no single schema
+    // applies; Http already validates the body against the endpoint's contract schema or `Problem`.
+    ...(expectedResponse ? [Ensure.that(LastResponse.body().describedAs('the response body'), expectedResponse)] : []),
 ];
 
 /** A task's default `expectedResponse`: it only applies when the happy-path status is expected. */
@@ -57,7 +60,7 @@ type SessionSchema = typeof RegisterResponseSchema | typeof TestUserSchema;
  * password is not in the response: it is the one that was sent.
  */
 export const RememberSession = (password: string, schema: SessionSchema = RegisterResponseSchema): Task => {
-    const session = () => TheResponseBody.parsedAs(schema);
+    const session = () => TheResponseBody.was(schema);
     return Task.where(
         the`#actor remembers their new session`,
         notes().set('userId', session().user.id),
@@ -72,25 +75,25 @@ export const RememberSession = (password: string, schema: SessionSchema = Regist
 export const RememberTokens = (): Task =>
     Task.where(
         the`#actor remembers their new tokens`,
-        notes().set('accessToken', secretOf(TheResponseBody.parsedAs(LoginResponseSchema).access_token)),
-        notes().set('refreshToken', secretOf(TheResponseBody.parsedAs(LoginResponseSchema).refresh_token)),
+        notes().set('accessToken', secretOf(TheResponseBody.was(LoginResponseSchema).access_token)),
+        notes().set('refreshToken', secretOf(TheResponseBody.was(LoginResponseSchema).refresh_token)),
     );
 
 /** Saves the id and email of the profile just fetched (`GET /me`). */
 export const RememberProfile = (): Task =>
     Task.where(
         the`#actor remembers their profile`,
-        notes().set('userId', TheResponseBody.parsedAs(UserProfileSchema).id),
-        notes().set('email', TheResponseBody.parsedAs(UserProfileSchema).email),
+        notes().set('userId', TheResponseBody.was(UserProfileSchema).id),
+        notes().set('email', TheResponseBody.was(UserProfileSchema).email),
     );
 
 /** Saves in `lastOrder` the order the API just accepted (`POST /orders`). */
 export const RememberOrder = (): Task =>
-    Task.where(the`#actor remembers the order`, notes().set('lastOrder', TheResponseBody.parsedAs(OrderSchema)));
+    Task.where(the`#actor remembers the order`, notes().set('lastOrder', TheResponseBody.was(OrderSchema)));
 
 /** Saves in `lastDeposit` the deposit the API just accepted. */
 export const RememberDeposit = (): Task =>
-    Task.where(the`#actor remembers the deposit`, notes().set('lastDeposit', TheResponseBody.parsedAs(DepositSchema)));
+    Task.where(the`#actor remembers the deposit`, notes().set('lastDeposit', TheResponseBody.was(DepositSchema)));
 
 /** Saves in `portfolioSummary` the totals of the portfolio just fetched (`GET /portfolio`). */
 export const RememberPortfolio = (): Task =>
@@ -102,7 +105,7 @@ export const RememberNextPage = (): Task =>
         the`#actor remembers where the next page starts`,
         notes().set(
             'nextCursor',
-            TheResponseBody.parsedAs(InstrumentListSchema).as((page) => page.next_cursor),
+            TheResponseBody.was(InstrumentListSchema).as((page) => page.next_cursor),
         ),
     );
 

@@ -2,7 +2,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { ApiError } from '../../src/api/schemas';
+import { ApiErrorSchema } from '../../src/api/schemas';
 import { TheApiError, TheResponseBody, TheResponseStatus } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { ApiRejects, RequestUnknownRoute, SendMalformedBody, ViewPortfolio } from '../../src/screenplay/tasks';
@@ -19,7 +19,7 @@ describe(Caracteristica('Errores de la plataforma'), () => {
             Entonces('la API dice que no existe', ApiRejects.with('NOT_FOUND')),
             Y(
                 'el error trae su título y su detalle',
-                Ensure.that(TheResponseBody.was<ApiError>(), hasFields({ type: 'about:blank', status: 404 })),
+                Ensure.that(TheResponseBody.was(ApiErrorSchema), hasFields({ type: 'about:blank', status: 404 })),
             ),
         );
     });
@@ -28,7 +28,7 @@ describe(Caracteristica('Errores de la plataforma'), () => {
         await actorCalled('Licho').attemptsTo(
             Cuando('#actor pide un portafolio sin haber iniciado sesión', ViewPortfolio(HttpStatus.Unauthorized)),
             Entonces('la API pide autenticarse', ApiRejects.with('AUTH_TOKEN_INVALID')),
-            Y('el estado del cuerpo coincide con el de la respuesta', Ensure.that(TheResponseBody.was<ApiError>().status, equals(TheResponseStatus.was()))),
+            Y('el estado del cuerpo coincide con el de la respuesta', Ensure.that(TheResponseBody.was(ApiErrorSchema).status, equals(TheResponseStatus.was()))),
         );
     });
 

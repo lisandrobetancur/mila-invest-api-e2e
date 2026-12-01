@@ -2,7 +2,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import type { Order } from '../../src/api/schemas';
+import { OrderSchema } from '../../src/api/schemas';
 import {
     Amount,
     Balance,
@@ -27,7 +27,7 @@ import {
     ViewPortfolio,
 } from '../../src/screenplay/tasks';
 
-const order = () => TheResponseBody.was<Order>();
+const order = () => TheResponseBody.was(OrderSchema);
 
 describe(Caracteristica('Comprar acciones a mercado'), () => {
     it(Escenario('la compra descuenta el saldo y queda en la base', '@smoke', '@inversion'), async ({ actorCalled }) => {

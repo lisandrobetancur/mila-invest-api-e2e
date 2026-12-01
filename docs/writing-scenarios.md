@@ -31,7 +31,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { Order } from '../../src/api/schemas';
+import { OrderSchema } from '../../src/api/schemas';
 import { Amount, Balance, Count, notes, type OrderRow, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields } from '../../src/screenplay/support';
 import {
@@ -41,7 +41,7 @@ import {
     VerifyOrderInDatabase,
 } from '../../src/screenplay/tasks';
 
-const order = () => TheResponseBody.was<Order>();
+const order = () => TheResponseBody.was(OrderSchema);
 
 describe(Caracteristica('Comprar acciones a mercado'), () => {
     it(Escenario('la compra descuenta el saldo y queda en la base', '@smoke', '@inversion'), async ({ actorCalled }) => {
@@ -126,8 +126,8 @@ tarea o una pregunta. El lint lo impide.
 después de una tarea: su `expectedStatus` ya lo hizo. En un error, se le pasa
 el estado esperado.
 
-**La respuesta se lee tipada.** `TheResponseBody.was<Order>()` con
-`hasFields({ … })` para valores fijos, o `TheResponseBody.was<Order>().total`
+**La respuesta se lee validada y tipada.** `TheResponseBody.was(OrderSchema)` (falla si el cuerpo no cumple el schema) con
+`hasFields({ … })` para valores fijos, o `TheResponseBody.was(OrderSchema).total`
 para comparar con la base o con una nota. Nada de rutas de texto
 (`'items.0.type'`): el primero de una lista es `List.of(…).first()`.
 

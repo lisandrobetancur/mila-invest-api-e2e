@@ -2,7 +2,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { afterEach, describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { DashboardSummary } from '../../src/api/schemas';
+import { DashboardSummarySchema } from '../../src/api/schemas';
 import { notes, TheResponse, TheResponseBody } from '../../src/screenplay/questions';
 import {
     CreateTestUser,
@@ -35,7 +35,7 @@ describe(Caracteristica('Resumen del inicio'), () => {
             Entonces(
                 'los totales son los mismos del portafolio',
                 Ensure.that(
-                    TheResponseBody.was<DashboardSummary>().portfolio_summary,
+                    TheResponseBody.was(DashboardSummarySchema).portfolio_summary,
                     equals(notes().get('portfolioSummary')),
                 ),
             ),

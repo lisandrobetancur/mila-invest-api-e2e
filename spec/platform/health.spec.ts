@@ -2,7 +2,7 @@ import { Ensure } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Entonces, Escenario } from '../../src/gherkin/gherkin';
-import type { Health } from '../../src/api/schemas';
+import { HealthSchema } from '../../src/api/schemas';
 import { TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields } from '../../src/screenplay/support';
 import { CheckHealth } from '../../src/screenplay/tasks';
@@ -13,7 +13,7 @@ describe(Caracteristica('Salud del servicio'), () => {
             Cuando('#actor consulta la salud de la API', CheckHealth()),
             Entonces(
                 'la API dice que ella y su base están bien',
-                Ensure.that(TheResponseBody.was<Health>(), hasFields({ status: 'ok', db: 'ok' })),
+                Ensure.that(TheResponseBody.was(HealthSchema), hasFields({ status: 'ok', db: 'ok' })),
             ),
         );
     });

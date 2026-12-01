@@ -2,7 +2,7 @@ import { Ensure, equals, includes, not, startsWith } from '@serenity-js/assertio
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Pero, Y } from '../../src/gherkin/gherkin';
-import type { RegisterResponse } from '../../src/api/schemas';
+import { RegisterResponseSchema } from '../../src/api/schemas';
 import { Count, Row, TheResponseBody, type UserRow } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
@@ -21,7 +21,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
             Entonces(
                 'la API crea la cuenta y le devuelve sus tokens',
                 Ensure.that(
-                    TheResponseBody.was<RegisterResponse>(),
+                    TheResponseBody.was(RegisterResponseSchema),
                     hasFields({
                         user: { email: data.email, document_last4: data.document_number.slice(-4) },
                         tokens: { token_type: 'bearer' },
@@ -53,7 +53,7 @@ describe(Caracteristica('Crear una cuenta'), () => {
                     Entonces(
                         `su moneda base es ${example.currency}`,
                         Ensure.that(
-                            TheResponseBody.was<RegisterResponse>(),
+                            TheResponseBody.was(RegisterResponseSchema),
                             hasFields({ user: { base_currency: example.currency, document_type: example.document } }),
                         ),
                     ),

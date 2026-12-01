@@ -2,7 +2,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import type { Deposit } from '../../src/api/schemas';
+import { DepositSchema } from '../../src/api/schemas';
 import { Amount, Balance, Count, TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { ApiRejects, CreateTestUser, MakeDeposit, ViewBalances } from '../../src/screenplay/tasks';
@@ -14,8 +14,8 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
             Cuando('deposita 1.500.000,50 COP', MakeDeposit.amount('1500000.50').in('COP')),
             Entonces(
                 'la API registra el depósito',
-                Ensure.that(TheResponseBody.was<Deposit>(), hasFields({ type: 'DEPOSIT', currency: 'COP' })),
-                Ensure.that(Amount.of(TheResponseBody.was<Deposit>().amount), equals('1500000.50')),
+                Ensure.that(TheResponseBody.was(DepositSchema), hasFields({ type: 'DEPOSIT', currency: 'COP' })),
+                Ensure.that(Amount.of(TheResponseBody.was(DepositSchema).amount), equals('1500000.50')),
             ),
             Y(
                 'su saldo disponible lo refleja en la API',
@@ -36,7 +36,7 @@ describe(Caracteristica('Depositar dinero virtual'), () => {
             Cuando('deposita el máximo permitido menos un centavo', MakeDeposit.amount('99999999.99').in('COP')),
             Entonces(
                 'la API devuelve el monto exacto, sin redondear',
-                Ensure.that(TheResponseBody.was<Deposit>(), hasFields({ amount: '99999999.99' })),
+                Ensure.that(TheResponseBody.was(DepositSchema), hasFields({ amount: '99999999.99' })),
             ),
             Y('la base guarda el mismo valor', Ensure.that(Balance.inDatabase('COP'), equals('99999999.99'))),
         );

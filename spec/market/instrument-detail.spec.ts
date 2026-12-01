@@ -2,7 +2,7 @@ import { Ensure } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario } from '../../src/gherkin/gherkin';
-import type { InstrumentDetail } from '../../src/api/schemas';
+import { InstrumentDetailSchema } from '../../src/api/schemas';
 import { TheResponseBody } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import { ApiRejects, CreateTestUser, ViewInstrument } from '../../src/screenplay/tasks';
@@ -17,7 +17,7 @@ describe(Caracteristica('Detalle de un instrumento'), () => {
             Entonces(
                 've la ficha de ISA en pesos colombianos',
                 Ensure.that(
-                    TheResponseBody.was<InstrumentDetail>(),
+                    TheResponseBody.was(InstrumentDetailSchema),
                     hasFields({ ticker: 'ISA', country: 'CO', type: 'STOCK', currency: 'COP' }),
                 ),
             ),

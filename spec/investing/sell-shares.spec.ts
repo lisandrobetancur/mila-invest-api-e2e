@@ -2,7 +2,7 @@ import { Ensure, equals, isFalse } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { Order } from '../../src/api/schemas';
+import { OrderSchema } from '../../src/api/schemas';
 import {
     Amount,
     Balance,
@@ -22,7 +22,7 @@ import {
     VerifyPositionInDatabase,
 } from '../../src/screenplay/tasks';
 
-const order = () => TheResponseBody.was<Order>();
+const order = () => TheResponseBody.was(OrderSchema);
 
 describe(Caracteristica('Vender acciones a mercado'), () => {
     const withFiveIsa = CreateTestUser.withoutBalance().andPosition('ISA-CO', 5);

@@ -6,11 +6,12 @@ import type { z } from 'zod';
  * return a value, and the assertion is `Ensure.that(question, expectation)`.
  */
 export class TheResponseBody {
-    /** The body of the last response. Only returns the value. */
-    static was = <T>() => LastResponse.body<T>().describedAs('the response body');
-
-    /** Body typed and validated against the schema (to read data or store it in notes). */
-    static parsedAs = <S extends z.ZodType>(schema: S) =>
+    /**
+     * The body of the last response, validated and typed with a Zod schema
+     * (to assert on it, read a field or store it in notes). Throws if the body
+     * does not match the schema.
+     */
+    static was = <S extends z.ZodType>(schema: S) =>
         LastResponse.body()
             .as((json): z.infer<S> => schema.parse(json))
             .describedAs('the response body');

@@ -132,7 +132,7 @@ Las reglas:
 
   ```ts
   export const RememberOrder = (): Task =>
-      Task.where(the`#actor remembers the order`, notes().set('lastOrder', TheResponseBody.parsedAs(OrderSchema)));
+      Task.where(the`#actor remembers the order`, notes().set('lastOrder', TheResponseBody.was(OrderSchema)));
   ```
 
 - **La ruta sale del contrato** (`Endpoints.…`). Una task no escribe URLs ni
@@ -148,8 +148,8 @@ Una Question **solo devuelve un valor**; quien afirma es
 falta crear ninguna:
 
 ```ts
-Ensure.that(TheResponseBody.was<UserProfile>(), hasFields({ country: 'MX', base_currency: 'MXN' }))
-Ensure.that(TheResponseBody.was<UserProfile>().id, equals(Row.ofUser().id))
+Ensure.that(TheResponseBody.was(UserProfileSchema), hasFields({ country: 'MX', base_currency: 'MXN' }))
+Ensure.that(TheResponseBody.was(UserProfileSchema).id, equals(Row.ofUser().id))
 ```
 
 Se crea una Question propia solo en estos casos:
@@ -159,7 +159,7 @@ Se crea una Question propia solo en estos casos:
 2. **El dato no viene de la última respuesta.** Todo lo de `questions/db`
    (`Row`, `Count`, `Balance`).
 3. **La misma lectura se repite 3 veces o más.** Antes de eso, una constante
-   en el spec alcanza: `const order = () => TheResponseBody.was<Order>();`.
+   en el spec alcanza: `const order = () => TheResponseBody.was(OrderSchema);`.
 
 ## El reporte
 

@@ -118,9 +118,9 @@ Una pregunta **solo devuelve un valor**. Ninguna afirma: quien afirma es
 `Ensure.that(question, expectation)`.
 
 - `common/TheResponseStatus`: `was()`, el estado de la última respuesta.
-- `common/TheResponseBody`: `was<T>()` (el cuerpo, tipado), `parsedAs(schema)`
-  (el cuerpo validado contra un esquema, para guardarlo en las notas) y
-  `contractViolations(name, schema)`.
+- `common/TheResponseBody`: `was(schema)` (el cuerpo validado y tipado con un
+  esquema de Zod; falla si no lo cumple, y sirve para afirmar, leer un campo o
+  guardarlo en las notas) y `contractViolations(name, schema)`.
 - `api/Amount`: montos con `Decimal`, nunca `number`. Devuelven la forma
   canónica (`"45040.00"`), así que se comparan con `equals`.
 - `api/Errors`: `TheApiError.code()`, `fieldErrors()` y el mapa
@@ -134,7 +134,7 @@ Una pregunta **solo devuelve un valor**. Ninguna afirma: quien afirma es
   exige que la fila exista; `OptionalRow` devuelve la fila o `null`.
 
 Para leer un campo de la respuesta no se crea una pregunta: se usa el cuerpo
-tipado, `TheResponseBody.was<Order>().total`. Cuándo sí conviene crear una
+tipado, `TheResponseBody.was(OrderSchema).total`. Cuándo sí conviene crear una
 está en el [README](../README.md#cuándo-crear-una-question-específica).
 
 ### `src/screenplay/tasks/`
@@ -204,7 +204,7 @@ El detalle de por qué es posible está en
 |---|---|
 | un escenario nuevo | solo `spec/` (y si falta un paso, una tarea) |
 | un paso de dominio nuevo | `src/screenplay/tasks/<capacidad>/` |
-| leer un valor nuevo de la respuesta | nada: `TheResponseBody.was<T>()` con el tipo de `src/api/schemas/` |
+| leer un valor nuevo de la respuesta | nada: `TheResponseBody.was(XSchema)` con el schema de `src/api/schemas/` |
 | un cálculo o una transformación sobre la respuesta | `src/screenplay/questions/api/` |
 | guardar un dato para un paso posterior | una tarea `Remember…` en `src/screenplay/tasks/common.ts` |
 | verificar algo nuevo en la base | `src/screenplay/questions/db/` (el SQL va ahí y solo ahí) |

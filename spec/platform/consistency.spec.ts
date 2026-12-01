@@ -2,7 +2,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, Y } from '../../src/gherkin/gherkin';
-import type { LedgerCheck, OrderDetail } from '../../src/api/schemas';
+import { LedgerCheckSchema, OrderDetailSchema } from '../../src/api/schemas';
 import { Amount, Balance, Row, Rows, TheResponseBody, ThePortfolio } from '../../src/screenplay/questions';
 import { hasFields } from '../../src/screenplay/support';
 import {
@@ -17,7 +17,7 @@ import {
     ViewPortfolio,
 } from '../../src/screenplay/tasks';
 
-const order = () => TheResponseBody.was<OrderDetail>();
+const order = () => TheResponseBody.was(OrderDetailSchema);
 
 describe(Caracteristica('La API y la base dicen lo mismo'), () => {
     it(Escenario('después de operar, saldos, órdenes y posiciones coinciden', '@smoke', '@plataforma'), async ({ actorCalled }) => {
@@ -56,7 +56,7 @@ describe(Caracteristica('La API y la base dicen lo mismo'), () => {
             Y(
                 'el ledger de doble partida cuadra',
                 VerifyLedger(),
-                Ensure.that(TheResponseBody.was<LedgerCheck>(), hasFields({ balanced: true, mismatched_accounts: [] })),
+                Ensure.that(TheResponseBody.was(LedgerCheckSchema), hasFields({ balanced: true, mismatched_accounts: [] })),
             ),
         );
     });

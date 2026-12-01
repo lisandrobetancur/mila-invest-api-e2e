@@ -2,7 +2,7 @@ import { containItemsWhereEachItem, Ensure, equals, not } from '@serenity-js/ass
 
 import { describe, it } from '../../src/fixtures';
 import { Caracteristica, Cuando, Dado, Entonces, Escenario, EsquemaDelEscenario, Y } from '../../src/gherkin/gherkin';
-import type { InstrumentList } from '../../src/api/schemas';
+import { InstrumentListSchema } from '../../src/api/schemas';
 import { TheResponse, TheResponseBody, TheResponseStatus } from '../../src/screenplay/questions';
 import { hasFields, HttpStatus } from '../../src/screenplay/support';
 import {
@@ -17,7 +17,7 @@ import {
  * The catalog is the seed's (13 instruments, sorted by country and ticker) and
  * no scenario modifies it: listing it is deterministic.
  */
-const page = () => TheResponseBody.was<InstrumentList>();
+const page = () => TheResponseBody.was(InstrumentListSchema);
 
 describe(Caracteristica('Explorar el mercado'), () => {
     const signedIn = CreateTestUser.withoutBalance();
