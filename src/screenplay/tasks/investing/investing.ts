@@ -1,7 +1,7 @@
 import { type Answerable, Task, the } from '@serenity-js/core';
 
-import type { Order } from '../../../api/schemas';
-import { Endpoints } from '../../contract/contract.generated';
+import { Paths } from '../../../api/paths';
+import { type Order, OrderDetailSchema, OrderListSchema, OrderPreviewSchema, OrderSchema } from '../../../api/schemas';
 import { Http } from '../../interactions/Http';
 import { notes } from '../../notes/SessionNotes';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
@@ -38,7 +38,12 @@ const placeOrder = (
 ): Task =>
     Task.where(
         description,
-        Http.post(Endpoints.postOrders, orderBody(instrument, side, quantity)),
+        Http.post(Paths.orders, orderBody(instrument, side, quantity), {
+            auth: true,
+            idempotencyKey: true,
+            schema: OrderSchema,
+            successStatus: HttpStatus.Created,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -87,7 +92,11 @@ const preview = (
 ): Task =>
     Task.where(
         the`#actor previews ${side === 'BUY' ? 'buying' : 'selling'} ${quantity} of ${instrument}`,
-        Http.post(Endpoints.postOrdersPreview, orderBody(instrument, side, quantity)),
+        Http.post(Paths.ordersPreview, orderBody(instrument, side, quantity), {
+            auth: true,
+            schema: OrderPreviewSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -107,13 +116,23 @@ export const ViewOrder = {
     last: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor consults their last order`,
-            Http.get(Endpoints.getOrdersById, { pathParams: { id: notes().get('lastOrder').id } }),
+            Http.get(Paths.orderById, {
+                pathParams: { id: notes().get('lastOrder').id },
+                auth: true,
+                schema: OrderDetailSchema,
+                successStatus: HttpStatus.OK,
+            }),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
     withId: (id: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor consults the order ${id}`,
-            Http.get(Endpoints.getOrdersById, { pathParams: { id } }),
+            Http.get(Paths.orderById, {
+                pathParams: { id },
+                auth: true,
+                schema: OrderDetailSchema,
+                successStatus: HttpStatus.OK,
+            }),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
@@ -121,6 +140,10 @@ export const ViewOrder = {
 export const ViewOrders = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor consults their orders`,
-        Http.get(Endpoints.getOrders),
+        Http.get(Paths.orders, {
+            auth: true,
+            schema: OrderListSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );

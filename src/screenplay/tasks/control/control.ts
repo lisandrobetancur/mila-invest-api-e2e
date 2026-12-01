@@ -9,7 +9,8 @@
  */
 import { type Answerable, Question, Task, the } from '@serenity-js/core';
 
-import { Endpoints } from '../../contract/contract.generated';
+import { Paths } from '../../../api/paths';
+import { ClockSchema, FrozenPriceSchema, MarketOverrideSchema } from '../../../api/schemas';
 import { Http } from '../../interactions/Http';
 import { type ExpectedResponse, HttpStatus } from '../../support';
 import { verifyResponse } from '../common';
@@ -25,7 +26,10 @@ const setClock = (
 ): Task =>
     Task.where(
         description,
-        Http.post(Endpoints.postTestingClock, Question.fromObject({ now: instant })),
+        Http.post(Paths.testingClock, Question.fromObject({ now: instant }), {
+            schema: ClockSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -51,7 +55,11 @@ export const FreezePrice = {
         at: (price: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor freezes the price of ${instrument} at ${price}`,
-                Http.post(Endpoints.postTestingPricesByInstrumentId, { price }, { pathParams: { instrument_id: instrument } }),
+                Http.post(Paths.testingPricesByInstrumentId, { price }, {
+                    pathParams: { instrument_id: instrument },
+                    schema: FrozenPriceSchema,
+                    successStatus: HttpStatus.OK,
+                }),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
     }),
@@ -61,7 +69,11 @@ export const ReleasePrice = {
     of: (instrument: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor releases the price of ${instrument}`,
-            Http.post(Endpoints.postTestingPricesByInstrumentId, { price: null }, { pathParams: { instrument_id: instrument } }),
+            Http.post(Paths.testingPricesByInstrumentId, { price: null }, {
+                pathParams: { instrument_id: instrument },
+                schema: FrozenPriceSchema,
+                successStatus: HttpStatus.OK,
+            }),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
@@ -75,7 +87,11 @@ const forceMarket = (
 ): Task =>
     Task.where(
         `#actor makes the ${country} market ${how}`,
-        Http.post(Endpoints.postTestingMarketByCountry, { always_open: alwaysOpen }, { pathParams: { country } }),
+        Http.post(Paths.testingMarketByCountry, { always_open: alwaysOpen }, {
+            pathParams: { country },
+            schema: MarketOverrideSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -93,7 +109,7 @@ export const ForceMarket = {
 export const ResetData = (expectedStatus: number = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor resets the API data`,
-        Http.post(Endpoints.postTestingReset),
+        Http.post(Paths.testingReset),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 

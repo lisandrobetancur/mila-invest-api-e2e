@@ -27,7 +27,7 @@ export const secretOf = (value: Answerable<string>) =>
  *
  * ```ts
  * Task.where(the`#actor registers an account`,
- *     Http.post(Endpoints.postAuthRegister, data),
+ *     Http.post(Paths.authRegister, data, { schema: RegisterResponseSchema, successStatus: HttpStatus.Created }),
  *     ...verifyResponse(expectedStatus, expectedResponse),
  * )
  * ```

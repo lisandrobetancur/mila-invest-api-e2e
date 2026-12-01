@@ -9,16 +9,15 @@
  *
  * What comes from the contract, and from nowhere else:
  *
- * - `Endpoints`: method, path, path params, whether it requires a token, whether
- *   it requires an `Idempotency-Key`, and the success status of each operation;
  * - `Schemas`: one zod schema per successful response with a body, plus
  *   `Problem` (the body of every error);
  * - `ErrorCodes` and `FieldErrorCodes`: the enums of `Problem`;
  * - `RequestBody<'…'>` and `Query<'…'>`: types of each operation's body and
  *   query, so the interactions don't write them by hand.
  *
- * The API is the single source of truth: if a path or a shape changes, the
- * suite finds out here and not halfway through a scenario.
+ * The API is the single source of truth: if a shape changes, the suite finds
+ * out here and not halfway through a scenario. The paths are not generated:
+ * they live in `src/api/paths.ts`, written by hand.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -217,14 +216,6 @@ const toTs = (schema: JsonSchema): string => {
 
 interface Endpoint {
     name: string;
-    method: string;
-    path: string;
-    summary: string;
-    pathParams: string[];
-    auth: boolean;
-    idempotencyKey: boolean;
-    success: number;
-    statuses: number[];
     responseSchema: JsonSchema | undefined;
     bodySchema: JsonSchema | undefined;
     querySchema: JsonSchema | undefined;
@@ -255,16 +246,6 @@ const collect = (openapi: OpenApi): Endpoint[] => {
 
             endpoints.push({
                 name: operationName(method, path),
-                method: method.toUpperCase(),
-                path,
-                summary: (operation.summary ?? '').replace(/\s+/g, ' ').replace(/\*\//g, '*\\/'),
-                pathParams: [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!),
-                auth: (operation.security ?? []).length > 0,
-                idempotencyKey: parameters.some(
-                    (parameter) => parameter.in === 'header' && parameter.name === 'Idempotency-Key' && parameter.required === true,
-                ),
-                success,
-                statuses,
                 responseSchema: operation.responses[String(success)]?.content?.['application/json']?.schema,
                 bodySchema: operation.requestBody?.content?.['application/json']?.schema,
                 querySchema,
@@ -275,25 +256,6 @@ const collect = (openapi: OpenApi): Endpoint[] => {
 };
 
 // ---------- render ----------
-
-const renderEndpoint = (endpoint: Endpoint): string =>
-    [
-        `/** ${endpoint.method} ${endpoint.path}${endpoint.summary ? ` — ${endpoint.summary}` : ''} */`,
-        `${endpoint.name}: {`,
-        indent(
-            [
-                `name: ${literal(endpoint.name)},`,
-                `method: ${literal(endpoint.method)},`,
-                `path: ${literal(endpoint.path)},`,
-                `pathParams: [${endpoint.pathParams.map(literal).join(', ')}],`,
-                `requiresToken: ${String(endpoint.auth)},`,
-                `requiresIdempotencyKey: ${String(endpoint.idempotencyKey)},`,
-                `successStatus: ${endpoint.success},`,
-                `statuses: [${endpoint.statuses.join(', ')}],`,
-            ].join('\n'),
-        ),
-        '},',
-    ].join('\n');
 
 export const generate = (openapi: OpenApi): string => {
     const endpoints = collect(openapi);
@@ -320,15 +282,6 @@ export const generate = (openapi: OpenApi): string => {
     const componentBlocks = Object.keys(components)
         .sort()
         .map((name) => `export const ${name}Schema = ${toZod(components[name]!)};`);
-
-    const endpointsBlock = [
-        'export const Endpoints = {',
-        indent(endpoints.map(renderEndpoint).join('\n')),
-        '} as const;',
-        '',
-        'export type EndpointName = keyof typeof Endpoints;',
-        'export type Endpoint = (typeof Endpoints)[EndpointName];',
-    ].join('\n');
 
     const withResponse = endpoints.filter((endpoint) => endpoint.responseSchema !== undefined);
     const schemasBlock = [
@@ -376,7 +329,7 @@ export const generate = (openapi: OpenApi): string => {
         'export type FieldErrorCode = (typeof FieldErrorCodes)[number];',
     ].join('\n');
 
-    return `${[header, ...componentBlocks, endpointsBlock, schemasBlock, bodiesBlock, queriesBlock, codesBlock].join('\n\n')}\n`;
+    return `${[header, ...componentBlocks, schemasBlock, bodiesBlock, queriesBlock, codesBlock].join('\n\n')}\n`;
 };
 
 const main = (): void => {

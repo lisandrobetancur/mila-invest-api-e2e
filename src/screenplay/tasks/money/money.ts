@@ -1,7 +1,7 @@
 import { Task, the } from '@serenity-js/core';
 
-import type { Deposit } from '../../../api/schemas';
-import { Endpoints } from '../../contract/contract.generated';
+import { Paths } from '../../../api/paths';
+import { AccountListSchema, type Deposit, DepositSchema } from '../../../api/schemas';
 import { Http } from '../../interactions/Http';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
 import { ifHappyPath, verifyResponse } from '../common';
@@ -27,7 +27,13 @@ export const MakeDeposit = {
         ): Task =>
             Task.where(
                 the`#actor deposits ${amount} ${currency}`,
-                Http.post(Endpoints.postAccountsByCurrencyDeposits, { amount }, { pathParams: { currency } }),
+                Http.post(Paths.accountDeposits, { amount }, {
+                    pathParams: { currency },
+                    auth: true,
+                    idempotencyKey: true,
+                    schema: DepositSchema,
+                    successStatus: HttpStatus.Created,
+                }),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
     }),
@@ -37,6 +43,10 @@ export const MakeDeposit = {
 export const ViewBalances = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor consults their balances`,
-        Http.get(Endpoints.getAccounts),
+        Http.get(Paths.accounts, {
+            auth: true,
+            schema: AccountListSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );

@@ -26,7 +26,8 @@ Cada flecha es "puede importar". Al revés, nunca. El lint lo hace cumplir en
 | **questions/db** | `src/screenplay/questions/db/` | el **único** SQL de la suite, de lectura, parametrizado | HTTP |
 | **support** | `src/screenplay/support/` | `HttpStatus`, `hasFields` y los tipos de las expectativas | el dominio |
 | **api/schemas** | `src/api/schemas/` | los contratos de las respuestas con nombre, por dominio, y sus tipos | cómo se generan |
-| **contract** | `src/screenplay/contract/contract.generated.ts` | rutas, esquemas zod y tipos, tal cual el OpenAPI | todo lo demás |
+| **paths** | `src/api/paths.ts` | las rutas de la API, escritas a mano | qué pide cada ruta |
+| **contract** | `src/screenplay/contract/contract.generated.ts` | esquemas zod y tipos, tal cual el OpenAPI | todo lo demás |
 | **database** | `src/database/` | cómo abrir y cerrar una conexión, por adaptador | qué se consulta |
 
 ## Las piezas
@@ -62,26 +63,36 @@ en **solo lectura**. Otro motor = otro adaptador, nombrado en
 **Generado** por `scripts/sync-contract.ts` desde
 `mila-invest-api/docs/openapi.json`; no se edita a mano.
 
-- `Endpoints`: método, ruta, parámetros de ruta, si pide token, si exige
-  `Idempotency-Key`, estado de éxito y estados posibles de cada operación.
 - `Schemas`: un esquema zod por respuesta exitosa, más `Problem`.
 - `RequestBody<'…'>` y `Query<'…'>`: los tipos de cuerpo y query.
 - `ErrorCodes` y `FieldErrorCodes`.
 
-`npm run contract:check` corre en CI: si la API cambia una ruta o una forma,
-la suite se entera ahí y no a mitad de un escenario.
+`npm run contract:check` corre en CI: si la API cambia una forma, la suite se
+entera ahí y no a mitad de un escenario. Las rutas no se generan: viven en
+`src/api/paths.ts`, y un cambio de ruta se descubre cuando falla el escenario.
 
 ### `src/screenplay/interactions/Http.ts`
 
-El protocolo. `Http.get(Endpoints.getMe)` y
-`Http.post(Endpoints.postOrders, body)`:
+El protocolo. Recibe una ruta de `Paths` y lo que esa ruta necesita:
 
-1. arman la ruta desde el contrato (`{ pathParams: { id } }`);
-2. ponen `Authorization: Bearer …` si la operación lo pide y el actor tiene
-   sesión, e `Idempotency-Key` si el contrato la exige;
-3. después de responder, **validan la forma**: un éxito contra su esquema y un
-   error contra `Problem`. Si la API cambia la forma de una respuesta, falla
-   el paso que la pidió, con una línea por campo.
+```ts
+Http.post(Paths.orders, body, {
+    auth: true,
+    idempotencyKey: true,
+    schema: OrderSchema,
+    successStatus: HttpStatus.Created,
+})
+```
+
+1. arma la ruta con `pathParams` (`{ pathParams: { id } }`); el tipo sabe qué
+   nombres van entre llaves en cada ruta;
+2. pone `Authorization: Bearer …` si la task pide `auth: true` y el actor
+   tiene sesión (o el `token` que la task pase, tal cual), e
+   `Idempotency-Key` si la task pide `idempotencyKey`;
+3. después de responder, **valida la forma**: un éxito (`successStatus`)
+   contra el `schema` de la task, y todo error contra `Problem`. Si la API
+   cambia la forma de una respuesta, falla el paso que la pidió, con una línea
+   por campo.
 
 `Http` **no** verifica el estado ni el contenido: eso lo hace cada tarea, con
 su `expectedStatus` y su `expectedResponse`.
@@ -209,5 +220,6 @@ El detalle de por qué es posible está en
 | guardar un dato para un paso posterior | una tarea `Remember…` en `src/screenplay/tasks/common.ts` |
 | verificar algo nuevo en la base | `src/screenplay/questions/db/` (el SQL va ahí y solo ahí) |
 | algo del protocolo HTTP | `src/screenplay/interactions/Http.ts` + una nota en `api-notes.md` |
-| rutas o esquemas nuevos de la API | `npm run contract:sync`, y su nombre en `src/api/schemas/` |
+| una ruta nueva de la API | `src/api/paths.ts` |
+| esquemas nuevos de la API | `npm run contract:sync`, y su nombre en `src/api/schemas/` |
 | otra base u otro motor | `src/database/` (un adaptador) |

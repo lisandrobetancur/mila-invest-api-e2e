@@ -1,7 +1,7 @@
 import { type Answerable, Question, Task, the } from '@serenity-js/core';
 
-import type { RegisterResponse } from '../../../api/schemas';
-import { Endpoints } from '../../contract/contract.generated';
+import { Paths } from '../../../api/paths';
+import { LoginResponseSchema, RefreshResponseSchema, type RegisterResponse, RegisterResponseSchema, UserProfileSchema } from '../../../api/schemas';
 import { Http } from '../../interactions/Http';
 import { notes } from '../../notes/SessionNotes';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
@@ -44,7 +44,10 @@ export const SignUp = {
     ): Task =>
         Task.where(
             the`#actor registers an account as ${data.email} (${data.country}, ${data.document_type})`,
-            Http.post(Endpoints.postAuthRegister, data),
+            Http.post(Paths.authRegister, data, {
+                schema: RegisterResponseSchema,
+                successStatus: HttpStatus.Created,
+            }),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
 };
@@ -58,7 +61,10 @@ const signIn = (
 ): Task =>
     Task.where(
         description,
-        Http.post(Endpoints.postAuthLogin, Question.fromObject({ email, password })),
+        Http.post(Paths.authLogin, Question.fromObject({ email, password }), {
+            schema: LoginResponseSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -101,20 +107,31 @@ export const ViewProfile = Object.assign(
     (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
         Task.where(
             the`#actor consults their profile`,
-            Http.get(Endpoints.getMe),
+            Http.get(Paths.me, {
+                auth: true,
+                schema: UserProfileSchema,
+                successStatus: HttpStatus.OK,
+            }),
             ...verifyResponse(expectedStatus, expectedResponse),
         ),
     {
         withoutToken: (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor consults their profile without a token`,
-                Http.get(Endpoints.getMe, { token: null }),
+                Http.get(Paths.me, {
+                    schema: UserProfileSchema,
+                    successStatus: HttpStatus.OK,
+                }),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
         withToken: (token: string, expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
             Task.where(
                 the`#actor consults their profile with the token ${token}`,
-                Http.get(Endpoints.getMe, { token }),
+                Http.get(Paths.me, {
+                    token,
+                    schema: UserProfileSchema,
+                    successStatus: HttpStatus.OK,
+                }),
                 ...verifyResponse(expectedStatus, expectedResponse),
             ),
     },
@@ -128,7 +145,10 @@ const refresh = (
 ): Task =>
     Task.where(
         description,
-        Http.post(Endpoints.postAuthRefresh, Question.fromObject({ refresh_token: revealed(key) })),
+        Http.post(Paths.authRefresh, Question.fromObject({ refresh_token: revealed(key) }), {
+            schema: RefreshResponseSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -161,6 +181,8 @@ export const RefreshSession = Object.assign(
 export const SignOut = (expectedStatus: number = HttpStatus.NoContent, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor signs out`,
-        Http.post(Endpoints.postAuthLogout, Question.fromObject({ refresh_token: revealed('refreshToken') })),
+        Http.post(Paths.authLogout, Question.fromObject({ refresh_token: revealed('refreshToken') }), {
+            auth: true,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );

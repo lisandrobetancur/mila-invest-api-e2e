@@ -1,6 +1,7 @@
 import { Task, the } from '@serenity-js/core';
 
-import { Endpoints } from '../../contract/contract.generated';
+import { Paths } from '../../../api/paths';
+import { CountryListSchema, HealthSchema, LedgerCheckSchema, LoginResponseSchema } from '../../../api/schemas';
 import { Http } from '../../interactions/Http';
 import { type ExpectedResponse, HttpStatus } from '../../support';
 import { verifyResponse } from '../common';
@@ -8,14 +9,20 @@ import { verifyResponse } from '../common';
 export const CheckHealth = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor checks the health of the API`,
-        Http.get(Endpoints.getHealth),
+        Http.get(Paths.health, {
+            schema: HealthSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
 export const ViewCountries = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor consults the available countries`,
-        Http.get(Endpoints.getMetaCountries),
+        Http.get(Paths.metaCountries, {
+            schema: CountryListSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -37,7 +44,10 @@ export const SendMalformedBody = (
 ): Task =>
     Task.where(
         the`#actor sends a body that is not valid JSON`,
-        Http.postRaw(Endpoints.postAuthLogin, '{"email":'),
+        Http.postRaw(Paths.authLogin, '{"email":', {
+            schema: LoginResponseSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );
 
@@ -45,6 +55,9 @@ export const SendMalformedBody = (
 export const VerifyLedger = (expectedStatus: number = HttpStatus.OK, expectedResponse?: ExpectedResponse): Task =>
     Task.where(
         the`#actor checks the ledger invariants`,
-        Http.get(Endpoints.getTestingLedger),
+        Http.get(Paths.testingLedger, {
+            schema: LedgerCheckSchema,
+            successStatus: HttpStatus.OK,
+        }),
         ...verifyResponse(expectedStatus, expectedResponse),
     );

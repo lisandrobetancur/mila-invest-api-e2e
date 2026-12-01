@@ -1,7 +1,7 @@
 import { type PerformsActivities, Task } from '@serenity-js/core';
 
+import { Paths } from '../../../api/paths';
 import { type TestUser, TestUserSchema } from '../../../api/schemas';
-import { Endpoints } from '../../contract/contract.generated';
 import { Http } from '../../interactions/Http';
 import { type ExpectedResponse, hasFields, HttpStatus } from '../../support';
 import { ifHappyPath, RememberSession, verifyResponse } from '../common';
@@ -72,12 +72,15 @@ export class CreateTestUser extends Task {
     override async performAs(actor: PerformsActivities): Promise<void> {
         const password = unique.password();
         await actor.attemptsTo(
-            Http.post(Endpoints.postTestingUsers, {
+            Http.post(Paths.testingUsers, {
                 password,
                 full_name: 'Licho Test',
                 country: this.country,
                 balances: this.balances,
                 positions: [...this.positions],
+            }, {
+                schema: TestUserSchema,
+                successStatus: HttpStatus.Created,
             }),
             ...verifyResponse(this.expectedStatus, this.expectedResponse),
             ...(this.expectedStatus === HttpStatus.Created ? [RememberSession(password, TestUserSchema)] : []),
